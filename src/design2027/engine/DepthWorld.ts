@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { proceduralPlate, renderTextTexture, type DepthText } from './canvasArt';
 import { layerFragment, layerVertex, particleFragment, particleVertex } from './shaders';
+import type { OrbitTileArt } from '../orbitTiles';
 
 export interface LayerManifest {
   id: string;
@@ -9,6 +10,8 @@ export interface LayerManifest {
   drift: number;
   wave: number;
   aspect: number;
+  overscan?: number;
+  exposure?: number;
   files: { lg: string; sm: string };
 }
 
@@ -19,12 +22,13 @@ export interface ChamberManifest {
   layers: LayerManifest[];
 }
 
-export interface WorldStats {
-  fps: number;
-  /** Camera depth in world units (positive, grows as you descend). */
-  depth: number;
-  /** Fractional chamber index the camera is at. */
-  position: number;
+export interface OrbitHover {
+  id: string;
+  code: string;
+  label: string;
+  detail: string;
+  accent: string;
+  target: string;
 }
 
 interface WorldOptions {
@@ -32,15 +36,22 @@ interface WorldOptions {
   assetBase: string;
   quality: 'lg' | 'sm';
   reducedMotion: boolean;
-  onStats?: (stats: WorldStats) => void;
   onChamberReady?: (index: number) => void;
+  onOrbitHover?: (hover: OrbitHover | null) => void;
 }
 
-/** Distance between two chamber rest positions along the camera axis. */
-export const CHAMBER_GAP = 36;
+/** Distance along the camera axis between two chambers. */
+const GAP = 36;
+/** Chambers alternate right / left (and slightly up / down), so every flight curves and turns. */
+const OFFSET_X = [0, 9, -8.5, 9, -8.5, 9, -8.5, 9];
+const OFFSET_Y = [0, -1.2, 0.9, -1.2, 0.9, -1.2, 0.9, -1.2];
 const FOV = 45;
 const TEXT_DEPTH = 16.5;
+/** How far the camera cranes down while you read a chamber's content (world units). */
+const CRANE = 2.2;
 const MODE = { opaque: 0, key: 1, add: 2, text: 3 } as const;
+
+const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 
 interface LayerObject {
   mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -48,21 +59,46 @@ interface LayerObject {
   aspect: number;
   drift: number;
   phase: number;
-  opaque: boolean;
-  /** Fraction of visible height/width used when sizing (text uses its own rules). */
+  plate: boolean;
   overscan: number;
   fadeIn: number;
+  baseY: number;
   text?: DepthText;
+  runRatio?: number;
 }
 
 interface Chamber {
   index: number;
   manifest: ChamberManifest;
-  z: number;
+  origin: THREE.Vector3;
   layers: LayerObject[];
+  stand?: LayerObject;
   textLayer?: LayerObject;
   loading: boolean;
   loaded: boolean;
+}
+
+interface OrbitTile {
+  art: OrbitTileArt;
+  mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  ring: number;
+  angle: number;
+  speed: number;
+  scale: number;
+}
+
+/** Cubic Hermite position and derivative; both ends leave/arrive along `tangent`. */
+function hermite(p0: THREE.Vector3, p1: THREE.Vector3, tangent: THREE.Vector3, t: number, out: THREE.Vector3, deriv: THREE.Vector3) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  out.set(0, 0, 0)
+    .addScaledVector(p0, 2 * t3 - 3 * t2 + 1)
+    .addScaledVector(tangent, t3 - 2 * t2 + t + (t3 - t2))
+    .addScaledVector(p1, -2 * t3 + 3 * t2);
+  deriv.set(0, 0, 0)
+    .addScaledVector(p0, 6 * t2 - 6 * t)
+    .addScaledVector(tangent, 3 * t2 - 4 * t + 1 + (3 * t2 - 2 * t))
+    .addScaledVector(p1, -6 * t2 + 6 * t);
 }
 
 export class DepthWorld {
@@ -76,15 +112,32 @@ export class DepthWorld {
   private raf = 0;
   private disposed = false;
 
-  private targetPos = 0;
+  private target = 0;
   private pos = 0;
+  private vel = 0;
+  private craneTarget = 0;
+  private crane = 0;
   private pointerTarget = new THREE.Vector2();
   private pointer = new THREE.Vector2();
+  private pointerNdc = new THREE.Vector2(9, 9);
   private viewAspect = 1;
-  private frames = 0;
-  private fpsTime = 0;
-  private fps = 60;
-  private statsTime = 0;
+
+  private orbit: OrbitTile[] = [];
+  private orbitGroup = new THREE.Group();
+  private orbitRings: THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial>[] = [];
+  private raycaster = new THREE.Raycaster();
+  private hovered: OrbitTile | null = null;
+  /** NDC y of the hero name's slot in the HTML layout (follows scrolling). */
+  private heroAnchor = 0.1;
+  private heroTextY = 0;
+
+  private camPos = new THREE.Vector3();
+  private deriv = new THREE.Vector3();
+  private p0 = new THREE.Vector3();
+  private tangent = new THREE.Vector3(0, 0, -GAP * 1.15);
+  private look = new THREE.Vector3();
+  private lookTarget = new THREE.Vector3();
+  private center = new THREE.Vector3();
   private fogA = new THREE.Color();
   private fogB = new THREE.Color();
 
@@ -92,18 +145,20 @@ export class DepthWorld {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.quality === 'sm' ? 1.5 : 1.75));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.setClearColor(new THREE.Color(opts.chambers[0]?.fog ?? '#0b0c12'), 1);
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
 
     opts.chambers.forEach((manifest, index) => {
-      const chamber: Chamber = { index, manifest, z: -index * CHAMBER_GAP, layers: [], loading: false, loaded: false };
+      const origin = new THREE.Vector3(OFFSET_X[index % OFFSET_X.length], OFFSET_Y[index % OFFSET_Y.length], -index * GAP);
+      const chamber: Chamber = { index, manifest, origin, layers: [], loading: false, loaded: false };
       this.chambers.push(chamber);
-      // Procedural plate first, so every chamber has a backdrop before (or without) its images.
-      const plate = proceduralPlate(manifest.fog, manifest.accent, index + 1);
+      // A procedural stand-in plate, crossfaded away once the real plate has loaded.
       const backDepth = manifest.layers.find((l) => l.blend === 'opaque')?.depth ?? 30;
-      chamber.layers.push(this.makeLayer(chamber, plate, { blend: 'opaque', depth: backDepth + 0.01, aspect: 16 / 9, drift: 0, wave: 0 }, 1));
+      chamber.stand = this.makeLayer(chamber, proceduralPlate(manifest.fog, manifest.accent, index + 1), {
+        blend: 'opaque', depth: backDepth + 0.02, aspect: 16 / 9, drift: 0, wave: 0, overscan: 1.3,
+      }, 1);
     });
 
+    this.scene.add(this.orbitGroup);
     this.buildParticles();
     this.resize();
     this.loadChamber(0).then(() => opts.onChamberReady?.(0));
@@ -113,37 +168,88 @@ export class DepthWorld {
 
   // ---------------------------------------------------------------- public API
 
-  /** Fractional chamber index to fly to (0 = first chamber). */
-  setTarget(position: number) {
-    this.targetPos = Math.max(0, Math.min(this.chambers.length - 1, position));
+  /** Fractional chamber index to fly to, plus how far into the current chamber's content you are (0…1). */
+  setTarget(position: number, crane: number) {
+    this.target = THREE.MathUtils.clamp(position, 0, this.chambers.length - 1);
+    this.craneTarget = THREE.MathUtils.clamp(crane, 0, 1);
   }
 
-  /** Pointer in -1..1 on both axes (y up). */
+  /** Pointer in -1…1 (y up). */
   setPointer(x: number, y: number) {
-    if (this.opts.reducedMotion) return;
-    this.pointerTarget.set(x, y);
+    this.pointerNdc.set(x, y);
+    if (!this.opts.reducedMotion) this.pointerTarget.set(x, y);
   }
 
-  /** Replace the typographic layer of every chamber (called on locale/resize changes). */
+  clearPointer() {
+    this.pointerNdc.set(9, 9);
+    this.pointerTarget.set(0, 0);
+  }
+
+  /** Keep the 3D hero name glued to its slot in the page layout. */
+  setHeroAnchor(ndcY: number) {
+    this.heroAnchor = ndcY;
+  }
+
+  getHovered(): OrbitHover | null {
+    return this.hovered ? this.toHover(this.hovered) : null;
+  }
+
   setTexts(texts: (DepthText | null)[]) {
     texts.forEach((text, i) => {
       const chamber = this.chambers[i];
       if (!chamber) return;
       if (chamber.textLayer) {
-        this.scene.remove(chamber.textLayer.mesh);
-        chamber.textLayer.mesh.material.uniforms.uMap.value?.dispose();
-        chamber.textLayer.mesh.material.dispose();
-        chamber.textLayer.mesh.geometry.dispose();
+        this.disposeLayer(chamber.textLayer);
         chamber.textLayer = undefined;
       }
       if (!text) return;
-      const { texture, aspect } = renderTextTexture(text, chamber.manifest.accent);
-      const layer = this.makeLayer(chamber, texture, { blend: 'key', depth: TEXT_DEPTH, aspect, drift: 0.15, wave: 0 }, 1, MODE.text);
+      const { texture, aspect, runRatio } = renderTextTexture(text);
+      const layer = this.makeLayer(chamber, texture, { blend: 'key', depth: TEXT_DEPTH, aspect, drift: i === 0 ? 0 : 0.12, wave: 0 }, 1, MODE.text);
       layer.text = text;
-      layer.fadeIn = 1;
+      layer.runRatio = runRatio;
+      if (i === 0) this.heroAnchor = text.y;
       chamber.textLayer = layer;
-      this.sizeLayer(layer, chamber);
+      this.sizeLayer(layer);
     });
+  }
+
+  /** The original hero's capability tiles, orbiting through the hero chamber's depth layers. */
+  setOrbit(tiles: OrbitTileArt[]) {
+    this.orbit.forEach((o) => {
+      o.mesh.geometry.dispose();
+      o.mesh.material.map?.dispose();
+      o.mesh.material.dispose();
+      this.orbitGroup.remove(o.mesh);
+    });
+    this.orbit = tiles.map((art, i) => {
+      const ring = i % 3;
+      const tex = new THREE.CanvasTexture(art.canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 }),
+      );
+      mesh.visible = false;
+      this.orbitGroup.add(mesh);
+      return {
+        art,
+        mesh,
+        ring,
+        angle: (Math.floor(i / 3) / 4) * Math.PI * 2 + ring * 0.52 + 0.35,
+        speed: ring === 0 ? 0.15 : ring === 1 ? -0.115 : 0.09,
+        scale: 1,
+      };
+    });
+    if (!this.orbitRings.length) {
+      ['#6366f1', '#10b981', '#f59e0b'].forEach((color) => {
+        const geo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 180 }, () => new THREE.Vector3()));
+        const line = new THREE.LineLoop(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false }));
+        line.frustumCulled = false;
+        this.orbitRings.push(line);
+        this.orbitGroup.add(line);
+      });
+    }
   }
 
   resize() {
@@ -154,8 +260,7 @@ export class DepthWorld {
     this.camera.aspect = this.viewAspect;
     this.camera.updateProjectionMatrix();
     for (const chamber of this.chambers) {
-      for (const layer of chamber.layers) this.sizeLayer(layer, chamber);
-      if (chamber.textLayer) this.sizeLayer(chamber.textLayer, chamber);
+      for (const layer of this.allLayers(chamber)) this.sizeLayer(layer);
     }
   }
 
@@ -164,10 +269,11 @@ export class DepthWorld {
     cancelAnimationFrame(this.raf);
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
-      if (mesh.geometry) mesh.geometry.dispose();
-      const mat = mesh.material as THREE.ShaderMaterial | undefined;
+      mesh.geometry?.dispose();
+      const mat = mesh.material as (THREE.Material & { map?: THREE.Texture | null; uniforms?: Record<string, { value: unknown }> }) | undefined;
       if (mat) {
         (mat.uniforms?.uMap?.value as THREE.Texture | undefined)?.dispose();
+        mat.map?.dispose();
         mat.dispose();
       }
     });
@@ -176,10 +282,24 @@ export class DepthWorld {
 
   // ---------------------------------------------------------------- construction
 
+  private allLayers(chamber: Chamber): LayerObject[] {
+    const list = [...chamber.layers];
+    if (chamber.stand) list.push(chamber.stand);
+    if (chamber.textLayer) list.push(chamber.textLayer);
+    return list;
+  }
+
+  private disposeLayer(layer: LayerObject) {
+    this.scene.remove(layer.mesh);
+    (layer.mesh.material.uniforms.uMap.value as THREE.Texture | null)?.dispose();
+    layer.mesh.material.dispose();
+    layer.mesh.geometry.dispose();
+  }
+
   private makeLayer(
     chamber: Chamber,
     texture: THREE.Texture,
-    spec: Pick<LayerManifest, 'blend' | 'depth' | 'aspect' | 'drift' | 'wave'>,
+    spec: Pick<LayerManifest, 'blend' | 'depth' | 'aspect' | 'drift' | 'wave' | 'overscan' | 'exposure'>,
     initialOpacity: number,
     mode: number = MODE[spec.blend],
   ): LayerObject {
@@ -192,57 +312,56 @@ export class DepthWorld {
         uMap: { value: texture },
         uMode: { value: mode },
         uTime: { value: 0 },
-        uOpacity: { value: initialOpacity },
-        uDissolve: { value: 0 },
+        uOpacity: { value: 0 },
         uFogAmt: { value: 0 },
         uFog: { value: new THREE.Color(chamber.manifest.fog) },
-        uEdge: { value: new THREE.Color(chamber.manifest.accent).multiplyScalar(1.6) },
-        uSeed: { value: Math.random() * 100 },
         uWave: { value: spec.wave },
-        uAspect: { value: spec.aspect },
-        // Plates sit a little lower in exposure so type and glass panels keep their contrast.
-        uExposure: { value: mode === MODE.opaque ? 0.78 : mode === MODE.add ? 0.85 : mode === MODE.text ? 1 : 0.94 },
+        // Plates sit a little lower in exposure so type and UI keep their contrast.
+        uExposure: { value: spec.exposure ?? (mode === MODE.opaque ? 0.8 : mode === MODE.add ? 0.85 : mode === MODE.text ? 1 : 0.95) },
       },
-      // A real plate crossfades over its procedural stand-in, so it starts transparent.
-      transparent: mode !== MODE.opaque || initialOpacity < 1,
-      depthWrite: mode === MODE.opaque,
+      // Every layer is blended so chambers can crossfade; three sorts them back-to-front by distance.
+      transparent: true,
+      depthWrite: false,
       blending: mode === MODE.add ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.z = chamber.z - spec.depth;
-    // Back-to-front order within a chamber keeps transparent layers stable.
-    mesh.renderOrder = -chamber.index * 100 - spec.depth;
+    mesh.position.copy(chamber.origin);
+    mesh.position.z -= spec.depth;
+    mesh.visible = false;
     this.scene.add(mesh);
+    const plate = mode === MODE.opaque;
     const layer: LayerObject = {
       mesh,
       depth: spec.depth,
       aspect: spec.aspect,
       drift: spec.drift,
       phase: Math.random() * Math.PI * 2,
-      opaque: mode === MODE.opaque,
-      overscan: mode === MODE.opaque ? 1.22 : 1.1,
+      plate,
+      overscan: spec.overscan ?? (plate ? 1.3 : 1.12),
       fadeIn: initialOpacity,
+      baseY: chamber.origin.y,
     };
-    this.sizeLayer(layer, chamber);
+    this.sizeLayer(layer);
     return layer;
   }
 
   /** Cover-fit a plane to the viewport as seen from its chamber's rest position. */
-  private sizeLayer(layer: LayerObject, _chamber: Chamber) {
-    const visibleH = 2 * layer.depth * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+  private sizeLayer(layer: LayerObject) {
+    const visibleH = 2 * layer.depth * tanHalf;
     const visibleW = visibleH * this.viewAspect;
     if (layer.text) {
       const portrait = this.viewAspect < 0.9;
-      const targetW = visibleW * (portrait ? Math.min(0.96, layer.text.width + 0.3) : layer.text.width);
-      let w = targetW;
+      const display = layer.text.kind === 'display';
+      const share = display ? layer.text.width : portrait ? Math.min(0.9, layer.text.width + 0.25) : layer.text.width;
+      let w = (visibleW * share) / (layer.runRatio ?? 1);
       let h = w / layer.aspect;
-      const maxH = visibleH * (layer.text.kind === 'display' ? 0.5 : 0.36);
+      const maxH = visibleH * (display ? 0.4 : 0.18);
       if (h > maxH) {
         h = maxH;
         w = h * layer.aspect;
       }
       layer.mesh.scale.set(w, h, 1);
-      layer.mesh.position.y = (layer.text.y * visibleH) / 2;
+      layer.mesh.position.y = layer.baseY + (layer.text.y * visibleH) / 2;
       return;
     }
     let h = visibleH * layer.overscan;
@@ -257,23 +376,22 @@ export class DepthWorld {
   }
 
   private buildParticles() {
-    const count = this.opts.quality === 'sm' ? 900 : 1800;
-    const total = this.chambers.length * CHAMBER_GAP + 40;
+    const count = this.opts.quality === 'sm' ? 900 : 1700;
+    const total = this.chambers.length * GAP + 40;
     const positions = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
     const phases = new Float32Array(count);
     const colors = new Float32Array(count * 3);
-    const warm = new THREE.Color('#ffe3b8');
+    const base = new THREE.Color('#dfe6ff');
     for (let i = 0; i < count; i++) {
       const z = 4 - Math.random() * total;
-      positions[i * 3] = (Math.random() - 0.5) * 34;
-      positions[i * 3 + 1] = (Math.random() - 0.5) * 20;
+      positions[i * 3] = (Math.random() - 0.5) * 50;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 22;
       positions[i * 3 + 2] = z;
-      sizes[i] = 0.6 + Math.pow(Math.random(), 3) * 3.2;
+      sizes[i] = 0.5 + Math.pow(Math.random(), 3) * 2.8;
       phases[i] = Math.random();
-      const chamberIdx = Math.min(this.chambers.length - 1, Math.max(0, Math.floor(-z / CHAMBER_GAP)));
-      const accent = new THREE.Color(this.chambers[chamberIdx]?.manifest.accent ?? '#ffffff');
-      const c = warm.clone().lerp(accent, 0.55 * Math.random());
+      const idx = THREE.MathUtils.clamp(Math.floor(-z / GAP), 0, this.chambers.length - 1);
+      const c = base.clone().lerp(new THREE.Color(this.chambers[idx]?.manifest.accent ?? '#ffffff'), 0.6 * Math.random());
       colors.set([c.r, c.g, c.b], i * 3);
     }
     const geometry = new THREE.BufferGeometry();
@@ -304,7 +422,6 @@ export class DepthWorld {
         (tex) => {
           tex.colorSpace = THREE.SRGBColorSpace;
           tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-          tex.generateMipmaps = true;
           tex.minFilter = THREE.LinearMipmapLinearFilter;
           this.renderer.initTexture(tex);
           resolve(tex);
@@ -323,8 +440,7 @@ export class DepthWorld {
       chamber.manifest.layers.map(async (spec) => {
         const tex = await this.loadTexture(this.opts.assetBase + spec.files[this.opts.quality]);
         if (this.disposed) return;
-        const layer = this.makeLayer(chamber, tex, spec, 0);
-        chamber.layers.push(layer);
+        chamber.layers.push(this.makeLayer(chamber, tex, spec, 0));
       }),
     );
     results.forEach((r) => r.status === 'rejected' && console.warn('[2027] layer failed to load', r.reason));
@@ -332,94 +448,171 @@ export class DepthWorld {
     chamber.loading = false;
   }
 
-  // ---------------------------------------------------------------- frame loop
+  // ---------------------------------------------------------------- per frame
+
+  /** How present a chamber is at camera position p: neighbours crossfade, plates last out and first in. */
+  private weight(index: number, p: number, plate: boolean): number {
+    const cur = Math.floor(p + 1e-4);
+    const t = p - cur;
+    if (index === cur) return 1 - THREE.MathUtils.smoothstep(t, plate ? 0.4 : 0.2, plate ? 0.8 : 0.6);
+    if (index === cur + 1) return THREE.MathUtils.smoothstep(t, plate ? 0.28 : 0.4, plate ? 0.72 : 0.88);
+    return 0;
+  }
+
+  private toHover(o: OrbitTile): OrbitHover {
+    const { id, code, label, detail, accent, target } = o.art;
+    return { id, code, label, detail, accent, target };
+  }
+
+  private updateOrbit(dt: number) {
+    const hero = this.chambers[0];
+    if (!hero || !this.orbit.length) return;
+    const portrait = this.viewAspect < 0.9;
+    const visibleH = 2 * TEXT_DEPTH * tanHalf;
+    const visibleW = visibleH * this.viewAspect;
+    const c = this.center.copy(hero.origin);
+    c.z -= TEXT_DEPTH;
+    c.y = this.heroTextY;
+    const rings = portrait
+      ? [{ rx: 0.98, ry: 0.6, rz: 3.2 }, { rx: 1.12, ry: 0.72, rz: 4.4 }, { rx: 0, ry: 0, rz: 0 }]
+      : [{ rx: 0.6, ry: 0.62, rz: 3.6 }, { rx: 0.78, ry: 0.78, rz: 5 }, { rx: 0.96, ry: 0.94, rz: 6.4 }];
+    const fade = this.weight(0, this.pos, false);
+    const slow = this.hovered ? 0.14 : 1;
+    const point = (r: { rx: number; ry: number; rz: number }, a: number, out: THREE.Vector3) =>
+      out.set(c.x + Math.cos(a) * r.rx * (visibleW / 2), c.y + Math.sin(a) * r.ry * (visibleH / 2), c.z - Math.sin(a) * r.rz);
+
+    this.orbitRings.forEach((line, i) => {
+      const r = rings[i];
+      const attr = line.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let k = 0; k < attr.count; k++) {
+        point(r, (k / attr.count) * Math.PI * 2, this.look);
+        attr.setXYZ(k, this.look.x, this.look.y, this.look.z);
+      }
+      attr.needsUpdate = true;
+      line.material.opacity = r.rx ? 0.18 * fade : 0;
+      line.visible = r.rx > 0 && fade > 0.01;
+    });
+
+    const tileSize = portrait ? 1.0 : 1.22;
+    for (const tile of this.orbit) {
+      const r = rings[tile.ring];
+      const hidden = r.rx === 0;
+      if (!this.opts.reducedMotion) tile.angle += tile.speed * dt * slow;
+      const m = tile.mesh;
+      point(r, tile.angle, m.position);
+      m.quaternion.copy(this.camera.quaternion);
+      tile.scale += ((this.hovered === tile ? 1.16 : 1) - tile.scale) * Math.min(1, dt * 10);
+      m.scale.setScalar(tileSize * tile.scale);
+      // As in the original: tiles crossing in front of the name step back in opacity.
+      const inFront = m.position.z > c.z;
+      const overName = Math.abs(m.position.x - c.x) < visibleW * 0.3 && Math.abs(m.position.y - c.y) < visibleH * 0.14;
+      const dim = this.hovered === tile ? 1 : inFront && overName ? 0.28 : 1;
+      m.material.opacity = hidden ? 0 : fade * dim;
+      m.visible = !hidden && fade > 0.01;
+    }
+  }
+
+  private updateHover() {
+    if (this.pointerNdc.x > 2 || !this.orbit.length) {
+      this.setHovered(null);
+      return;
+    }
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    const meshes = this.orbit.filter((o) => o.mesh.visible && o.mesh.material.opacity > 0.5).map((o) => o.mesh);
+    const hit = this.raycaster.intersectObjects(meshes, false)[0];
+    this.setHovered(hit ? this.orbit.find((o) => o.mesh === hit.object) ?? null : null);
+  }
+
+  private setHovered(tile: OrbitTile | null) {
+    if (tile === this.hovered) return;
+    this.hovered = tile;
+    this.opts.onOrbitHover?.(tile ? this.toHover(tile) : null);
+  }
 
   private loop = (now?: number) => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
     this.timer.update(now);
     const dt = Math.min(this.timer.getDelta(), 0.1);
-    const t = this.timer.getElapsed();
+    const time = this.timer.getElapsed();
 
-    const k = this.opts.reducedMotion ? 9 : 3.6;
-    this.pos += (this.targetPos - this.pos) * (1 - Math.exp(-dt * k));
-    if (Math.abs(this.targetPos - this.pos) < 0.0002) this.pos = this.targetPos;
+    // Critically damped spring: smooth start and stop, no overshoot.
+    const k = this.opts.reducedMotion ? 14 : 5.2;
+    this.vel += (k * k * (this.target - this.pos) - 2 * k * this.vel) * dt;
+    this.pos += this.vel * dt;
+    this.crane += (this.craneTarget - this.crane) * (1 - Math.exp(-dt * 4));
     this.pointer.lerp(this.pointerTarget, 1 - Math.exp(-dt * 3));
 
-    // Keep the current and the next chamber loaded.
-    const current = Math.floor(this.pos + 0.001);
-    this.loadChamber(current);
-    this.loadChamber(current + 1);
-    if (this.pos > current + 0.3) this.loadChamber(current + 2);
+    const last = this.chambers.length - 1;
+    const cur = THREE.MathUtils.clamp(Math.floor(this.pos + 1e-4), 0, last);
+    const t = THREE.MathUtils.clamp(this.pos - cur, 0, 1);
+    this.loadChamber(cur);
+    this.loadChamber(cur + 1);
+    if (t > 0.3) this.loadChamber(cur + 2);
 
-    // Transition energy peaks halfway between chambers: widen FOV and roll slightly.
-    const frac = this.pos - current;
-    const travel = Math.sin(Math.PI * THREE.MathUtils.smoothstep(frac, 0.04, 1));
-    const camZ = -this.pos * CHAMBER_GAP;
-    const camX = this.pointer.x * 0.9;
-    const camY = this.pointer.y * 0.55 + Math.sin(t * 0.21) * 0.06;
-    this.camera.position.set(camX, camY, camZ);
-    this.camera.lookAt(camX * 0.25, camY * 0.25, camZ - 30);
-    this.camera.rotateZ(travel * 0.035 * (current % 2 ? -1 : 1));
-    const fov = FOV + travel * 10;
+    // Camera: an S-curve from this chamber's rest point to the next one (they sit on opposite sides).
+    const a = this.chambers[cur].origin;
+    const b = this.chambers[Math.min(cur + 1, last)].origin;
+    this.p0.copy(a);
+    this.p0.y -= CRANE * this.crane;
+    hermite(this.p0, b, this.tangent, t, this.camPos, this.deriv);
+    const speed = this.deriv.length();
+    const lateral = speed > 1e-4 && cur < last ? this.deriv.x / speed : 0;
+    const vertical = speed > 1e-4 && cur < last ? this.deriv.y / speed : 0;
+    const travel = Math.sin(Math.PI * t);
+    this.heroTextY = this.chambers[0].origin.y - CRANE * (cur === 0 ? this.crane : 1) + this.heroAnchor * TEXT_DEPTH * tanHalf;
+
+    this.camPos.x += this.pointer.x * 0.85;
+    this.camPos.y += this.pointer.y * 0.5 + Math.sin(time * 0.21) * 0.05;
+    this.camera.position.copy(this.camPos);
+    // Look ahead into the turn, then bank with it.
+    this.look.set(lateral * 0.55 - this.pointer.x * 0.02, vertical * 0.3 - this.pointer.y * 0.012, -1).normalize();
+    this.camera.lookAt(this.lookTarget.copy(this.camPos).addScaledVector(this.look, 30));
+    this.camera.rotateZ(-lateral * 0.12);
+    const fov = FOV + travel * 6;
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
 
-    const next = this.chambers[Math.min(current + 1, this.chambers.length - 1)];
-    this.fogA.set(this.chambers[current]?.manifest.fog ?? '#0b0c12');
-    this.fogB.set(next?.manifest.fog ?? '#0b0c12');
-    this.renderer.setClearColor(this.fogA.lerp(this.fogB, THREE.MathUtils.smoothstep(frac, 0.6, 1)), 1);
+    this.fogA.set(this.chambers[cur].manifest.fog);
+    this.fogB.set(this.chambers[Math.min(cur + 1, last)].manifest.fog);
+    this.renderer.setClearColor(this.fogA.lerp(this.fogB, THREE.MathUtils.smoothstep(t, 0.35, 0.8)), 1);
 
+    // Layers: chamber crossfade × proximity fade × load fade.
     for (const chamber of this.chambers) {
-      const near = Math.abs(chamber.index - this.pos) < 2.2;
-      const all = chamber.textLayer ? [...chamber.layers, chamber.textLayer] : chamber.layers;
-      for (const layer of all) {
+      const near = chamber.index >= cur - 1 && chamber.index <= cur + 2;
+      const realPlate = chamber.layers.find((l) => l.plate);
+      for (const layer of this.allLayers(chamber)) {
         const mesh = layer.mesh;
-        mesh.visible = near;
-        if (!near) continue;
-        const u = mesh.material.uniforms;
-        const dist = camZ - mesh.position.z;
-        if (dist < 0.15) {
+        const dist = this.camPos.z - mesh.position.z;
+        if (!near || dist < 0.2) {
           mesh.visible = false;
           continue;
         }
-        layer.fadeIn = Math.min(1, layer.fadeIn + dt * 1.4);
-        if (layer.opaque && mesh.material.transparent && layer.fadeIn >= 1) {
-          mesh.material.transparent = false;
-          mesh.material.needsUpdate = true;
-        }
-        u.uTime.value = t;
-        u.uOpacity.value = layer.fadeIn;
-        u.uDissolve.value = 1 - THREE.MathUtils.smoothstep(dist, 0.9, layer.opaque ? 4.5 : 3.4);
-        u.uFogAmt.value = THREE.MathUtils.clamp((dist - 8) / 80, 0, 0.42);
-        if (layer.drift && !this.opts.reducedMotion) {
-          mesh.position.x = Math.sin(t * 0.07 + layer.phase) * layer.drift;
-          mesh.position.y = (layer.text ? (layer.text.y * 2 * layer.depth * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / 2 : 0) + Math.cos(t * 0.09 + layer.phase) * layer.drift * 0.6;
+        layer.fadeIn = Math.min(1, layer.fadeIn + dt * 1.2);
+        let w = this.weight(chamber.index, this.pos, layer.plate) * layer.fadeIn;
+        if (layer === chamber.stand && realPlate) w *= 1 - realPlate.fadeIn;
+        w *= THREE.MathUtils.smoothstep(dist, 0.8, layer.plate ? 5 : 3.2);
+        mesh.visible = w > 0.002;
+        if (!mesh.visible) continue;
+        const u = mesh.material.uniforms;
+        u.uOpacity.value = w;
+        u.uTime.value = time;
+        u.uFogAmt.value = layer.text ? 0 : THREE.MathUtils.clamp((dist - 9) / 70, 0, 0.45);
+        if (layer.text && chamber.index === 0) {
+          mesh.position.y = this.heroTextY;
+        } else if (layer.drift && !this.opts.reducedMotion) {
+          mesh.position.x = chamber.origin.x + Math.sin(time * 0.07 + layer.phase) * layer.drift;
+          const textY = layer.text ? layer.text.y * layer.depth * tanHalf : 0;
+          mesh.position.y = layer.baseY + textY + Math.cos(time * 0.09 + layer.phase) * layer.drift * 0.5;
         }
       }
     }
-    // A procedural plate is hidden once its real plate has faded in.
-    for (const chamber of this.chambers) {
-      const real = chamber.layers.find((l, i) => i > 0 && l.opaque);
-      if (real && real.fadeIn >= 1) chamber.layers[0].mesh.visible = false;
-    }
 
-    if (this.particles) this.particles.material.uniforms.uTime.value = t;
+    this.updateOrbit(dt);
+    this.updateHover();
+    if (this.particles) this.particles.material.uniforms.uTime.value = time;
     this.renderer.render(this.scene, this.camera);
-
-    this.frames++;
-    this.fpsTime += dt;
-    if (this.fpsTime >= 0.5) {
-      this.fps = Math.round(this.frames / this.fpsTime);
-      this.frames = 0;
-      this.fpsTime = 0;
-    }
-    this.statsTime += dt;
-    if (this.opts.onStats && this.statsTime > 0.08) {
-      this.statsTime = 0;
-      this.opts.onStats({ fps: this.fps, depth: -camZ, position: this.pos });
-    }
   };
 }

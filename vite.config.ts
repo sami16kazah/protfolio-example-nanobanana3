@@ -6,10 +6,11 @@ export default defineConfig({
   plugins: [react()],
   build: {
     rollupOptions: {
-      // Two pages: the current portfolio (/) and the 2027 layered design (/2027/).
+      // The current portfolio (/), the 2027 layered design (/2027.html) and a /2027/ redirect to it.
       input: {
         main: 'index.html',
-        design2027: '2027/index.html',
+        design2027: '2027.html',
+        design2027Redirect: '2027/index.html',
       },
     },
   },

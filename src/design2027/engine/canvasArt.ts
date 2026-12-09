@@ -1,65 +1,66 @@
 import * as THREE from 'three';
 
 export interface DepthText {
-  /** One or more lines; each line can mix a serif italic and a sans run. */
   lines: string[];
-  /** 'display' = huge hero name, 'word' = chamber title. */
+  /** 'display' = hero name, 'word' = chamber label. */
   kind: 'display' | 'word';
   rtl: boolean;
-  /** Vertical placement in the viewport: -1 bottom … 1 top. */
+  /** Vertical placement in the viewport at rest: -1 bottom … 1 top (NDC). */
   y: number;
-  /** Fraction of the visible width the text block should span. */
+  /** Fraction of the visible width the text block should span (upper bound). */
   width: number;
 }
 
-const SERIF = '"Instrument Serif", "Times New Roman", serif';
-const ARABIC = '"IBM Plex Sans Arabic", "Geist", system-ui, sans-serif';
+const DISPLAY = '"Bricolage Grotesque", "Archivo", system-ui, sans-serif';
+const ARABIC = '"IBM Plex Sans Arabic", system-ui, sans-serif';
 
-/** Renders a text block to a transparent canvas texture, sized for crisp output. */
-export function renderTextTexture(spec: DepthText, accent: string): { texture: THREE.CanvasTexture; aspect: number } {
-  const fontPx = spec.kind === 'display' ? 300 : 260;
-  const font = spec.rtl ? `700 ${Math.round(fontPx * 0.78)}px ${ARABIC}` : `italic 400 ${fontPx}px ${SERIF}`;
-  const lineGap = spec.rtl ? fontPx * 1.05 : fontPx * 0.86;
+/** Renders type to a transparent canvas texture in the portfolio's own display face. */
+export function renderTextTexture(spec: DepthText): { texture: THREE.CanvasTexture; aspect: number; runRatio: number } {
+  const fontPx = spec.kind === 'display' ? 260 : 220;
+  const font = spec.rtl ? `700 ${Math.round(fontPx * 0.8)}px ${ARABIC}` : `800 ${fontPx}px ${DISPLAY}`;
+  const tracking = spec.rtl ? 0 : spec.kind === 'display' ? -0.035 : -0.01;
+  const lineGap = spec.rtl ? fontPx * 1.1 : fontPx * 0.98;
 
-  const measure = document.createElement('canvas').getContext('2d')!;
-  measure.font = font;
-  const widths = spec.lines.map((l) => measure.measureText(l).width);
-  const padX = fontPx * 0.35;
-  const padY = fontPx * 0.4;
+  const measureCtx = document.createElement('canvas').getContext('2d')!;
+  measureCtx.font = font;
+  setTracking(measureCtx, tracking * fontPx);
+  const widths = spec.lines.map((l) => measureCtx.measureText(l).width);
+  const padX = fontPx * 0.25;
+  const padY = fontPx * 0.3;
   const w = Math.ceil(Math.max(...widths) + padX * 2);
-  const h = Math.ceil(lineGap * (spec.lines.length - 1) + fontPx * 1.15 + padY * 2);
+  const h = Math.ceil(lineGap * (spec.lines.length - 1) + fontPx * 1.2 + padY * 2);
 
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
   ctx.font = font;
+  setTracking(ctx, tracking * fontPx);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.direction = spec.rtl ? 'rtl' : 'ltr';
-
-  const grad = ctx.createLinearGradient(0, padY, 0, h - padY);
-  grad.addColorStop(0, '#fffaf1');
-  grad.addColorStop(0.55, '#f6ecdc');
-  grad.addColorStop(1, accent);
-
   spec.lines.forEach((line, i) => {
-    const y = padY + fontPx * 0.92 + i * lineGap;
+    const y = padY + fontPx * 0.95 + i * lineGap;
     ctx.save();
-    ctx.shadowColor = hexA(accent, 0.45);
-    ctx.shadowBlur = fontPx * 0.18;
-    ctx.fillStyle = grad;
+    ctx.shadowColor = 'rgba(4, 6, 14, 0.55)';
+    ctx.shadowBlur = fontPx * 0.12;
+    ctx.shadowOffsetY = fontPx * 0.03;
+    ctx.fillStyle = '#f4f3ef';
     ctx.fillText(line, w / 2, y);
     ctx.restore();
-    ctx.fillStyle = grad;
-    ctx.fillText(line, w / 2, y);
   });
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   texture.needsUpdate = true;
-  return { texture, aspect: w / h };
+  // runRatio: share of the canvas width taken by the glyphs themselves (for exact on-screen sizing).
+  return { texture, aspect: w / h, runRatio: Math.max(...widths) / w };
+}
+
+function setTracking(ctx: CanvasRenderingContext2D, px: number) {
+  const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+  if ('letterSpacing' in c) c.letterSpacing = `${px.toFixed(1)}px`;
 }
 
 type RGB = [number, number, number];
@@ -75,10 +76,6 @@ function mix(a: RGB, b: RGB, t: number): RGB {
 
 function css(c: RGB, a = 1): string {
   return `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${a})`;
-}
-
-function hexA(hex: string, a: number): string {
-  return css(hexRgb(hex), a);
 }
 
 function rng(seed: number) {

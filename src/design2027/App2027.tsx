@@ -1,78 +1,109 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_PROFILE, PORTFOLIO_COPY, type Locale } from '../data/portfolioData';
+import Lenis from 'lenis';
+import { BooksSection } from '../components/BooksSection';
+import { ContactSection } from '../components/ContactSection';
+import { CredentialsGallerySection } from '../components/CredentialsGallerySection';
+import { ExperienceSection } from '../components/ExperienceSection';
+import { MobileNavSheet } from '../components/MobileNavSheet';
+import { PortfolioFooter } from '../components/PortfolioFooter';
+import { ProjectsSection } from '../components/ProjectsSection';
+import { SamiBrandLogo } from '../components/SamiBrandLogo';
+import { ScrollRuler } from '../components/ScrollRuler';
+import { SkillsSection } from '../components/SkillsSection';
+import { TopBar } from '../components/TopBar';
+import {
+  DEFAULT_BOOKS,
+  DEFAULT_CERTIFICATIONS,
+  DEFAULT_EDUCATION,
+  DEFAULT_JOBS,
+  DEFAULT_PHOTOS,
+  DEFAULT_PROFILE,
+  DEFAULT_PROJECTS,
+  DEFAULT_SITE_SETTINGS,
+  DEFAULT_SKILLS,
+  PORTFOLIO_COPY,
+  resolveAssetUrl,
+  type Locale,
+} from '../data/portfolioData';
 import type { DepthText } from './engine/canvasArt';
-import { DepthWorld, type ChamberManifest, type WorldStats } from './engine/DepthWorld';
-import { CHAMBER_IDS, CHAMBER_PALETTE, STRINGS, type ChamberId } from './i18n';
+import { DepthWorld, type ChamberManifest, type OrbitHover } from './engine/DepthWorld';
+import { Hero3D } from './Hero3D';
+import { CHAMBER_IDS, CHAMBER_PALETTE } from './i18n';
 import type { PhotoLayers } from './LayeredPhoto';
-import { BooksStratum, ContactStratum, ExperienceStratum, HeroStratum, ProjectsStratum, SkillsStratum } from './Strata';
-import { useTiltDelegation } from './useTilt';
+import { buildOrbitTiles } from './orbitTiles';
+import { ContentDepth } from './contentDepth';
 
-const ASSET_BASE = new URL('../assets/2027/', document.baseURI).href;
+const ASSET_BASE = new URL('./assets/2027/', document.baseURI).href;
+/** Fraction of the viewport over which the camera flies from one chamber to the next. */
+const FLIGHT = 0.62;
 
-const NAV: { id: ChamberId; key: 'experience' | 'projects' | 'skills' | 'books' | 'contact' }[] = [
-  { id: 'experience', key: 'experience' },
-  { id: 'projects', key: 'projects' },
-  { id: 'skills', key: 'skills' },
-  { id: 'books', key: 'books' },
-  { id: 'contact', key: 'contact' },
-];
+const smoother = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-function initialLocale(): Locale {
-  const param = new URLSearchParams(window.location.search).get('lang');
-  if (param === 'en' || param === 'de' || param === 'ar') return param;
-  try {
-    const stored = localStorage.getItem('sk-2027-lang');
-    if (stored === 'en' || stored === 'de' || stored === 'ar') return stored;
-  } catch {
-    // ignore
-  }
-  return 'en';
+function readParam<T extends string>(key: string, allowed: readonly T[]): T | null {
+  const v = new URLSearchParams(window.location.search).get(key);
+  return v && (allowed as readonly string[]).includes(v) ? (v as T) : null;
 }
 
-function fallbackChambers(): ChamberManifest[] {
-  return CHAMBER_IDS.map((id) => ({ id, ...CHAMBER_PALETTE[id], layers: [] }));
-}
+/** A clear stretch of page between two sections, where the 3D chamber is fully visible. */
+const Window: React.FC<{ index: number }> = ({ index }) => <div className="sk27-window" data-window={index} aria-hidden="true" />;
 
 export const App2027: React.FC = () => {
-  const [locale, setLocale] = useState<Locale>(initialLocale);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => readParam('theme', ['dark', 'light'] as const) ?? 'dark');
+  const [locale, setLocale] = useState<Locale>(() => readParam('lang', ['en', 'de', 'ar'] as const) ?? 'en');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('hero');
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
+  const [pastHero, setPastHero] = useState(false);
+  const [selectedProjectIdx, setSelectedProjectIdx] = useState(0);
+
   const [chambers, setChambers] = useState<ChamberManifest[] | null>(null);
   const [photos, setPhotos] = useState<PhotoLayers[]>([]);
-  const [usingGenerated, setUsingGenerated] = useState(false);
   const [ready, setReady] = useState(false);
   const [webgl, setWebgl] = useState(true);
-  const [active, setActive] = useState(0);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [hover, setHover] = useState<OrbitHover | null>(null);
+  const [nameInScene, setNameInScene] = useState(false);
   const [portrait, setPortrait] = useState(() => window.innerWidth / window.innerHeight < 0.9);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const nameRef = useRef<HTMLHeadingElement>(null);
   const worldRef = useRef<DepthWorld | null>(null);
-  const depthRef = useRef<HTMLSpanElement>(null);
-  const fpsRef = useRef<HTMLSpanElement>(null);
-  const markerRef = useRef<HTMLDivElement>(null);
-  const fpsValue = useRef(60);
-  const anchors = useRef<{ top: number; passage: number; end: number }[]>([]);
+  const lenisRef = useRef<Lenis | null>(null);
+  const anchors = useRef<number[]>([]);
+  const contentDepth = useRef<ContentDepth | null>(null);
 
-  const t = STRINGS[locale];
-  const copy = PORTFOLIO_COPY[locale];
   const rtl = locale === 'ar';
+  const copy = PORTFOLIO_COPY[locale];
   const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   const quality: 'lg' | 'sm' = useMemo(
     () => (window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 700 ? 'sm' : 'lg'),
     [],
   );
 
-  useTiltDelegation(!reducedMotion);
+  // ---------------------------------------------------------------- theme & locale (as in the original App)
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
 
-  // ---------------------------------------------------------------- locale
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = rtl ? 'rtl' : 'ltr';
-    try {
-      localStorage.setItem('sk-2027-lang', locale);
-    } catch {
-      // ignore
-    }
   }, [locale, rtl]);
+
+  const rulerSections = useMemo(
+    () => [
+      { id: 'hero', label: rtl ? 'سامي قزح' : 'SAMI KAZAH' },
+      { id: 'experience', label: rtl ? copy.nav.experience : copy.nav.experience.toUpperCase() },
+      { id: 'projects', label: rtl ? copy.nav.projects : copy.nav.projects.toUpperCase() },
+      { id: 'skills', label: rtl ? copy.nav.skills : copy.nav.skills.toUpperCase() },
+      { id: 'books', label: rtl ? copy.nav.books : copy.nav.books.toUpperCase() },
+      { id: 'credentials', label: rtl ? copy.nav.education : copy.nav.education.toUpperCase() },
+      { id: 'contact', label: rtl ? copy.nav.contact : copy.nav.contact.toUpperCase() },
+    ],
+    [copy, rtl],
+  );
 
   // ---------------------------------------------------------------- manifest
   useEffect(() => {
@@ -81,26 +112,17 @@ export const App2027: React.FC = () => {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((m: { chambers: ChamberManifest[]; photos?: PhotoLayers[] }) => {
         if (cancelled) return;
-        setPhotos(m.photos ?? []);
         const byId = new Map(m.chambers.map((c) => [c.id, c]));
-        const merged = CHAMBER_IDS.map((id) => byId.get(id) ?? { id, ...CHAMBER_PALETTE[id], layers: [] });
-        setUsingGenerated(merged.some((c) => c.layers.length > 0));
-        setChambers(merged);
+        setPhotos(m.photos ?? []);
+        setChambers(CHAMBER_IDS.map((id) => byId.get(id) ?? { id, ...CHAMBER_PALETTE[id], layers: [] }));
       })
-      .catch(() => !cancelled && setChambers(fallbackChambers()));
+      .catch(() => !cancelled && setChambers(CHAMBER_IDS.map((id) => ({ id, ...CHAMBER_PALETTE[id], layers: [] }))));
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // ---------------------------------------------------------------- world
-  const onStats = useCallback((s: WorldStats) => {
-    fpsValue.current = s.fps;
-    if (depthRef.current) depthRef.current.textContent = (s.depth * 2.5).toFixed(1).padStart(6, '0');
-    if (fpsRef.current) fpsRef.current.textContent = String(s.fps);
-    if (markerRef.current) markerRef.current.style.setProperty('--p', String(s.position / (CHAMBER_IDS.length - 1)));
-  }, []);
-
+  // ---------------------------------------------------------------- the 3D world
   useEffect(() => {
     if (!chambers || !canvasRef.current) return;
     let world: DepthWorld;
@@ -110,229 +132,301 @@ export const App2027: React.FC = () => {
         assetBase: ASSET_BASE,
         quality,
         reducedMotion,
-        onStats,
-        onChamberReady: () => window.setTimeout(() => setReady(true), 350),
+        onChamberReady: () => window.setTimeout(() => setReady(true), 300),
+        onOrbitHover: setHover,
       });
     } catch (err) {
-      console.warn('[2027] WebGL unavailable, using static layout', err);
+      console.warn('[2027] WebGL unavailable, showing the flat layout', err);
       setWebgl(false);
       setReady(true);
       return;
     }
     worldRef.current = world;
+    buildOrbitTiles().then((tiles) => worldRef.current === world && world.setOrbit(tiles));
     const safety = window.setTimeout(() => setReady(true), 6000);
     return () => {
       window.clearTimeout(safety);
       world.dispose();
       worldRef.current = null;
     };
-  }, [chambers, quality, reducedMotion, onStats]);
+  }, [chambers, quality, reducedMotion]);
 
-  // Typography layers live inside the 3D stack, so they are re-rendered per locale and orientation.
+  /** Where the hero name sits in the layout: the 3D name is drawn exactly there, between layers. */
+  const measureName = useCallback(() => {
+    const el = nameRef.current;
+    if (!el) return null;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const r = range.getBoundingClientRect();
+    return { y: 1 - 2 * ((r.top + r.height / 2) / window.innerHeight), width: r.width / window.innerWidth };
+  }, []);
+
+  // In-scene type, re-rendered per locale and orientation once the fonts are ready.
   useEffect(() => {
     const world = worldRef.current;
     if (!world || !chambers) return;
     let cancelled = false;
-    const fonts = rtl
-      ? ['700 80px "IBM Plex Sans Arabic"']
-      : ['italic 400 80px "Instrument Serif"', '400 80px "Instrument Serif"'];
+    const fonts = rtl ? ['700 80px "IBM Plex Sans Arabic"'] : ['800 80px "Bricolage Grotesque"'];
     Promise.all(fonts.map((f) => document.fonts.load(f)))
       .catch(() => undefined)
       .then(() => {
         if (cancelled) return;
-        const texts: DepthText[] = CHAMBER_IDS.map((id) => {
-          const word = t.strata[id];
-          if (id === 'hero') {
-            const lines = portrait && !rtl ? word.split(' ') : [word];
-            return { lines, kind: 'display', rtl, y: portrait ? 0.2 : 0.14, width: 0.8 };
-          }
-          return { lines: [word], kind: 'word', rtl, y: portrait ? 0.5 : 0.44, width: 0.5 };
-        });
+        const words: Record<string, string> = {
+          experience: copy.nav.experience,
+          projects: copy.nav.projects,
+          skills: copy.nav.skills,
+          books: copy.nav.books,
+          credentials: copy.nav.education,
+          contact: copy.nav.contact,
+        };
+        const name = measureName();
+        const texts: DepthText[] = CHAMBER_IDS.map((id) =>
+          id === 'hero'
+            ? { lines: [nameRef.current?.textContent ?? 'Sami Kazah'], kind: 'display', rtl, y: name?.y ?? 0.1, width: name?.width ?? 0.5 }
+            : { lines: [rtl ? words[id] : words[id].toUpperCase()], kind: 'word', rtl, y: portrait ? 0.5 : 0.44, width: 0.56 },
+        );
         world.setTexts(texts);
+        setNameInScene(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [t, rtl, portrait, chambers]);
+  }, [copy, rtl, portrait, chambers, measureName]);
 
-  // ---------------------------------------------------------------- scroll → depth
+  // ---------------------------------------------------------------- scroll → camera
   const measure = useCallback(() => {
-    anchors.current = CHAMBER_IDS.map((id, i) => {
-      const el = document.getElementById(id);
-      const passage = el?.querySelector<HTMLElement>('[data-passage]');
-      const top = el ? el.getBoundingClientRect().top + window.scrollY : 0;
-      const nextEl = document.getElementById(CHAMBER_IDS[i + 1] ?? '');
-      const end = nextEl ? nextEl.getBoundingClientRect().top + window.scrollY : document.documentElement.scrollHeight - window.innerHeight;
-      const passageTop = passage ? passage.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.55 : end;
-      return { top, passage: Math.min(Math.max(passageTop, top + 1), end - 1), end };
-    });
+    contentDepth.current?.collect();
+    const windows = Array.from(document.querySelectorAll<HTMLElement>('[data-window]')).sort(
+      (a, b) => Number(a.dataset.window) - Number(b.dataset.window),
+    );
+    anchors.current = [0, ...windows.map((w) => w.getBoundingClientRect().top + window.scrollY)];
   }, []);
 
-  const update = useCallback(() => {
+  const onScroll = useCallback(() => {
     const y = window.scrollY;
-    const a = anchors.current;
-    if (!a.length) return;
+    const vh = window.innerHeight;
+    const docH = document.documentElement.scrollHeight - vh;
+    setScrollProgress(docH > 0 ? y / docH : 0);
+    setScrolled(y > 24);
+    const heroEl = document.getElementById('hero');
+    setPastHero(y > (heroEl ? Math.max(260, heroEl.offsetHeight * 0.42) : 340));
+
+    let current = 'hero';
+    for (const sec of rulerSections) {
+      const el = document.getElementById(sec.id);
+      // A section is active once its header has risen into the lower half of the viewport.
+      if (el && el.getBoundingClientRect().top + y - vh * 0.55 <= y) current = sec.id;
+    }
+    setActiveSection(current);
+
+    // Chamber i holds while you read (the camera cranes slightly), then the camera flies to i+1
+    // while the window in front of section i+1 rises through the viewport.
+    const A = anchors.current;
     let pos = 0;
-    for (let i = 0; i < a.length; i++) {
-      const { top, passage, end } = a[i];
-      if (y < top) break;
-      const last = i === a.length - 1;
-      if (last || y < passage) {
-        const span = Math.max(1, (last ? end : passage) - top);
-        pos = i + 0.04 * Math.min(1, (y - top) / span);
-      } else {
-        const k = Math.min(1, (y - passage) / Math.max(1, end - passage));
-        const eased = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-        pos = i + 0.04 + 0.96 * eased;
+    let crane = 0;
+    for (let i = 0; i < A.length; i++) {
+      const next = A[i + 1];
+      if (next === undefined) {
+        pos = i;
+        crane = clamp01((y - A[i]) / Math.max(1, docH - A[i]));
+        break;
+      }
+      const flightStart = next - FLIGHT * vh;
+      if (y < flightStart) {
+        pos = i;
+        crane = clamp01((y - A[i]) / Math.max(1, flightStart - A[i]));
+        break;
+      }
+      if (y < next) {
+        pos = i + smoother(clamp01((y - flightStart) / (FLIGHT * vh)));
+        crane = 1;
+        break;
       }
     }
-    worldRef.current?.setTarget(pos);
-    const idx = Math.min(CHAMBER_IDS.length - 1, Math.round(pos - 0.05));
-    setActive((prev) => (prev === idx ? prev : idx));
-  }, []);
+    worldRef.current?.setTarget(pos, crane);
+    contentDepth.current?.update();
+    const name = measureName();
+    if (name) worldRef.current?.setHeroAnchor(name.y);
+  }, [rulerSections, measureName]);
+
+  // The sections' own layers (headers, intros, cards) move in depth with the camera.
+  useEffect(() => {
+    contentDepth.current = new ContentDepth(!reducedMotion);
+    return () => {
+      contentDepth.current?.reset();
+      contentDepth.current = null;
+    };
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => {
+      measure();
+      onScroll();
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [locale, selectedProjectIdx, measure, onScroll]);
+
+  useEffect(() => {
+    const lenis = new Lenis({ autoRaf: true, lerp: reducedMotion ? 1 : 0.085, smoothWheel: !reducedMotion });
+    lenisRef.current = lenis;
+    lenis.on('scroll', onScroll);
+    const onNativeScroll = () => onScroll();
+    window.addEventListener('scroll', onNativeScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onNativeScroll);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, [onScroll, reducedMotion]);
 
   useEffect(() => {
     const onResize = () => {
       setPortrait(window.innerWidth / window.innerHeight < 0.9);
       worldRef.current?.resize();
       measure();
-      update();
-    };
-    const onPointer = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
-      worldRef.current?.setPointer((e.clientX / window.innerWidth) * 2 - 1, -((e.clientY / window.innerHeight) * 2 - 1));
+      onScroll();
     };
     const ro = new ResizeObserver(() => {
       measure();
-      update();
+      onScroll();
     });
     ro.observe(document.body);
     measure();
-    update();
-    window.addEventListener('scroll', update, { passive: true });
+    onScroll();
     window.addEventListener('resize', onResize);
-    window.addEventListener('pointermove', onPointer, { passive: true });
     return () => {
       ro.disconnect();
-      window.removeEventListener('scroll', update);
       window.removeEventListener('resize', onResize);
-      window.removeEventListener('pointermove', onPointer);
     };
-  }, [measure, update, chambers]);
+  }, [measure, onScroll, chambers]);
 
-  useEffect(() => {
-    measure();
-    update();
-  }, [locale, measure, update]);
-
-  const go = useCallback((id: string) => {
-    setMenuOpen(false);
+  const handleNavigate = useCallback((id: string) => {
+    setMobileMenuOpen(false);
+    const lenis = lenisRef.current;
+    if (id === 'hero') {
+      if (lenis) lenis.scrollTo(0, { duration: 1.6 });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const el = document.getElementById(id);
     if (!el) return;
-    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY, behavior: reducedMotion ? 'auto' : 'smooth' });
-  }, [reducedMotion]);
+    // Land so the chamber is still visible above the section header.
+    const top = el.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.42;
+    if (lenis) lenis.scrollTo(top, { duration: 1.6 });
+    else window.scrollTo({ top, behavior: 'smooth' });
+  }, []);
+
+  // ---------------------------------------------------------------- pointer → parallax and orbit tiles
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      worldRef.current?.setPointer((e.clientX / window.innerWidth) * 2 - 1, -((e.clientY / window.innerHeight) * 2 - 1));
+    };
+    const onLeave = () => worldRef.current?.clearPointer();
+    const onClick = (e: MouseEvent) => {
+      const hovered = worldRef.current?.getHovered();
+      if (!hovered) return;
+      if ((e.target as HTMLElement).closest('a, button, input, textarea, select, label, [role="button"]')) return;
+      handleNavigate(hovered.target);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onLeave);
+    window.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('click', onClick);
+    };
+  }, [handleNavigate]);
 
   useEffect(() => {
-    document.body.classList.toggle('sk27-lock', menuOpen);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
+    document.documentElement.classList.toggle('sk27-pointer', Boolean(hover));
+  }, [hover]);
 
-  const activeId = CHAMBER_IDS[active];
-  const localeButtons = (
-    <div className="sk27-locale" role="group" aria-label={t.language}>
-      {(['en', 'de', 'ar'] as Locale[]).map((l) => (
-        <button key={l} type="button" className={l === locale ? 'is-on' : ''} aria-pressed={l === locale} onClick={() => setLocale(l)}>
-          {l === 'ar' ? 'ع' : l.toUpperCase()}
-        </button>
-      ))}
-    </div>
-  );
+  const portraitLayers = photos.find((p) => p.id === 'portrait');
+  const gl = webgl && nameInScene;
 
   return (
-    <div className={`sk27 ${webgl ? '' : 'sk27-nogl'} ${ready ? 'is-ready' : ''}`} dir={rtl ? 'rtl' : 'ltr'} data-active={activeId}>
+    <div className={`sk-app-shell sk27 ${gl ? 'sk27-gl' : ''} ${webgl ? '' : 'sk27-nogl'}`} dir={rtl ? 'rtl' : 'ltr'}>
       <canvas ref={canvasRef} className="sk27-canvas" aria-hidden="true" />
-      <div className="sk27-grain" aria-hidden="true" />
       <div className="sk27-vignette" aria-hidden="true" />
 
-      <div className={`sk27-preloader ${ready ? 'is-done' : ''}`} aria-hidden={ready}>
-        <div className="sk27-preloader-mark">SK</div>
-        <div className="sk27-preloader-label">{t.calibrating}</div>
+      <div className={`sk27-preloader ${ready ? 'is-done' : ''}`} aria-hidden="true">
+        <SamiBrandLogo variant="mark" />
         <div className="sk27-preloader-bar">
           <span />
         </div>
       </div>
 
-      <header className="sk27-nav">
-        <button type="button" className="sk27-brand" onClick={() => go('hero')} aria-label={DEFAULT_PROFILE.name}>
-          <span className="sk27-brand-mark">SK</span>
-          <span className="sk27-brand-name">{rtl ? DEFAULT_PROFILE.name_ar ?? 'سامي قزح' : DEFAULT_PROFILE.name}</span>
-        </button>
-        <nav className="sk27-links" aria-label="Primary">
-          {NAV.map((n) => (
-            <button key={n.id} type="button" className={activeId === n.id ? 'is-on' : ''} aria-current={activeId === n.id ? 'true' : undefined} onClick={() => go(n.id)}>
-              {copy.nav[n.key]}
-            </button>
-          ))}
-        </nav>
-        <div className="sk27-nav-end">
-          {localeButtons}
-          <button type="button" className="sk27-cta" onClick={() => go('contact')}>
-            {copy.nav.cta}
-          </button>
-          <button type="button" className="sk27-menu-btn" aria-expanded={menuOpen} aria-controls="sk27-sheet" onClick={() => setMenuOpen((v) => !v)}>
-            <span />
-            <span />
-            <span className="sr-only">{menuOpen ? t.close : t.menu}</span>
-          </button>
-        </div>
-      </header>
-
-      <div id="sk27-sheet" className={`sk27-sheet ${menuOpen ? 'is-open' : ''}`} aria-hidden={!menuOpen}>
-        <nav aria-label="Mobile">
-          {CHAMBER_IDS.map((id, i) => (
-            <button key={id} type="button" tabIndex={menuOpen ? 0 : -1} className={activeId === id ? 'is-on' : ''} onClick={() => go(id)}>
-              <span className="sk27-sheet-idx">{String(i).padStart(2, '0')}</span>
-              <span className="sk27-sheet-word">{t.strata[id]}</span>
-            </button>
-          ))}
-        </nav>
-        {localeButtons}
+      <div className="sk-top-progress" aria-hidden="true">
+        <div className="sk-top-progress-bar" style={{ transform: `scaleX(${clamp01(scrollProgress)})` }} />
       </div>
 
-      <aside className="sk27-gauge" aria-hidden="true">
-        <span className="sk27-gauge-label">{t.depth}</span>
-        <div className="sk27-gauge-track" ref={markerRef}>
-          {CHAMBER_IDS.map((id, i) => (
-            <button key={id} type="button" tabIndex={-1} className={`sk27-gauge-tick ${i === active ? 'is-on' : ''}`} style={{ '--i': i / (CHAMBER_IDS.length - 1) } as React.CSSProperties} onClick={() => go(id)}>
-              <span>{String(i).padStart(2, '0')}</span>
-            </button>
-          ))}
-          <div className="sk27-gauge-marker" />
-        </div>
-        <span className="sk27-gauge-value">
-          <span ref={depthRef}>0000.0</span> m
-        </span>
-      </aside>
+      <TopBar
+        theme={theme}
+        locale={locale}
+        activeSection={activeSection}
+        scrolled={scrolled}
+        pastHero={pastHero}
+        mobileMenuOpen={mobileMenuOpen}
+        profile={DEFAULT_PROFILE}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        onChangeLocale={setLocale}
+        onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)}
+        onNavigate={handleNavigate}
+      />
 
-      <footer className="sk27-hudbar" aria-hidden="true">
-        <span>
-          {t.stratum} {String(active).padStart(2, '0')} · <strong>{t.strata[activeId]}</strong>
-        </span>
-        <span className="sk27-hudbar-end">
-          {t.liveWebgl} · <span ref={fpsRef}>60</span> fps{usingGenerated ? ` · ${t.layersBy}` : ''}
-        </span>
-      </footer>
+      <MobileNavSheet
+        open={mobileMenuOpen}
+        locale={locale}
+        theme={theme}
+        activeSection={activeSection}
+        profile={DEFAULT_PROFILE}
+        projects={DEFAULT_PROJECTS}
+        onClose={() => setMobileMenuOpen(false)}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        onChangeLocale={setLocale}
+        onNavigate={handleNavigate}
+        onSelectProject={setSelectedProjectIdx}
+      />
 
-      <main className="sk27-main">
-        <HeroStratum locale={locale} t={t} onNavigate={go} />
-        <ExperienceStratum locale={locale} t={t} fpsRef={fpsValue} />
-        <ProjectsStratum locale={locale} t={t} />
-        <SkillsStratum locale={locale} t={t} />
-        <BooksStratum locale={locale} t={t} />
-        <ContactStratum locale={locale} t={t} onNavigate={go} photos={photos} assetBase={ASSET_BASE} />
-      </main>
+      <ScrollRuler sections={rulerSections} onNavigate={handleNavigate} rtl={rtl} />
+
+      <div className="sk-main-frame sk27-frame">
+        <main>
+          <Hero3D
+            locale={locale}
+            profile={DEFAULT_PROFILE}
+            onNavigate={handleNavigate}
+            nameRef={nameRef}
+            hover={hover}
+            portrait={portraitLayers}
+            assetBase={ASSET_BASE}
+            fallbackAvatar={resolveAssetUrl(DEFAULT_PROFILE.avatarUrl)}
+          />
+          <Window index={1} />
+          <ExperienceSection locale={locale} jobs={DEFAULT_JOBS} showTelemetry />
+          <Window index={2} />
+          <ProjectsSection locale={locale} projects={DEFAULT_PROJECTS} selectedIndex={selectedProjectIdx} onSelectIndex={setSelectedProjectIdx} />
+          <Window index={3} />
+          <SkillsSection locale={locale} skills={DEFAULT_SKILLS} />
+          <Window index={4} />
+          <BooksSection locale={locale} books={DEFAULT_BOOKS} />
+          <Window index={5} />
+          <CredentialsGallerySection
+            locale={locale}
+            education={DEFAULT_EDUCATION}
+            certifications={DEFAULT_CERTIFICATIONS}
+            languages={DEFAULT_PROFILE.languages || []}
+            photos={DEFAULT_PHOTOS}
+          />
+          <Window index={6} />
+          <ContactSection locale={locale} profile={DEFAULT_PROFILE} siteSettings={DEFAULT_SITE_SETTINGS} />
+        </main>
+
+        <PortfolioFooter locale={locale} profile={DEFAULT_PROFILE} onNavigate={handleNavigate} onChangeLocale={setLocale} />
+        <p className="sk27-credit">3D layers generated with Nano Banana 3 · rendered with Three.js</p>
+      </div>
     </div>
   );
 };

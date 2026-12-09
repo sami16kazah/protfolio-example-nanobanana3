@@ -1,11 +1,11 @@
 {
   "model": "gemini-nano-banana-3",
-  "generatedAt": "2026-12-09T14:19:00",
+  "generatedAt": "2026-12-09T14:57:25",
   "chambers": [
     {
       "id": "hero",
-      "fog": "#0d1024",
-      "accent": "#f3b670",
+      "fog": "#0a0d1c",
+      "accent": "#6366f1",
       "layers": [
         {
           "id": "back",
@@ -22,10 +22,11 @@
         {
           "id": "far",
           "blend": "key",
-          "depth": 21,
+          "depth": 22,
           "drift": 0.25,
           "wave": 0,
           "aspect": 1.7778,
+          "exposure": 0.85,
           "files": {
             "lg": "hero-far-lg.webp",
             "sm": "hero-far-sm.webp"
@@ -38,6 +39,7 @@
           "drift": 0.4,
           "wave": 0,
           "aspect": 1.7778,
+          "exposure": 0.62,
           "files": {
             "lg": "hero-mid-lg.webp",
             "sm": "hero-mid-sm.webp"
@@ -59,8 +61,8 @@
     },
     {
       "id": "experience",
-      "fog": "#0e1622",
-      "accent": "#7dd3fc",
+      "fog": "#0b1220",
+      "accent": "#38bdf8",
       "layers": [
         {
           "id": "back",
@@ -102,8 +104,8 @@
     },
     {
       "id": "projects",
-      "fog": "#120d0a",
-      "accent": "#e9a85b",
+      "fog": "#0b0d1a",
+      "accent": "#6366f1",
       "layers": [
         {
           "id": "back",
@@ -121,7 +123,7 @@
           "id": "mid",
           "blend": "key",
           "depth": 13,
-          "drift": 0.3,
+          "drift": 0.35,
           "wave": 0,
           "aspect": 1.7778,
           "files": {
@@ -131,10 +133,10 @@
         },
         {
           "id": "near",
-          "blend": "key",
+          "blend": "add",
           "depth": 5,
-          "drift": 0.5,
-          "wave": 0,
+          "drift": 0,
+          "wave": 1,
           "aspect": 1.7778,
           "files": {
             "lg": "projects-near-lg.webp",
@@ -145,8 +147,8 @@
     },
     {
       "id": "skills",
-      "fog": "#0b0a1a",
-      "accent": "#a78bfa",
+      "fog": "#07131a",
+      "accent": "#10b981",
       "layers": [
         {
           "id": "back",
@@ -225,6 +227,39 @@
           "files": {
             "lg": "books-near-lg.webp",
             "sm": "books-near-sm.webp"
+          }
+        }
+      ]
+    },
+    {
+      "id": "credentials",
+      "fog": "#0c1424",
+      "accent": "#38bdf8",
+      "layers": [
+        {
+          "id": "back",
+          "blend": "opaque",
+          "depth": 30,
+          "drift": 0,
+          "wave": 0,
+          "aspect": 1.0,
+          "overscan": 1.24,
+          "files": {
+            "lg": "photos/park-plate.webp",
+            "sm": "photos/park-plate.webp"
+          }
+        },
+        {
+          "id": "subject",
+          "blend": "key",
+          "depth": 20,
+          "drift": 0,
+          "wave": 0,
+          "aspect": 1.0,
+          "overscan": 1.24,
+          "files": {
+            "lg": "photos/park-subject.webp",
+            "sm": "photos/park-subject.webp"
           }
         }
       ]

@@ -163,7 +163,8 @@ def cmd_generate(spec: dict, only: str | None, force: bool, model_arg: str | Non
     print(f"Model: {model}")
     RAW.mkdir(parents=True, exist_ok=True)
     only_chamber, _, only_layer = (only or "").partition("/")
-    chambers = [c for c in spec["chambers"] if not only_chamber or c["id"] == only_chamber]
+    # Chambers built from your own photos ("fromPhoto") have nothing to generate here.
+    chambers = [c for c in spec["chambers"] if c.get("layers") and (not only_chamber or c["id"] == only_chamber)]
     if not chambers:
         sys.exit(f"Unknown chamber: {only_chamber}")
     errors: list[str] = []
@@ -325,8 +326,21 @@ def cmd_process_photos(spec: dict, manifest: dict) -> None:
 def cmd_process(spec: dict) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     manifest = {"model": spec["model"], "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S"), "chambers": []}
+    cmd_process_photos(spec, manifest)
+    photos = {ph["id"]: ph for ph in manifest.get("photos", [])}
     for chamber in spec["chambers"]:
         entry = {"id": chamber["id"], "fog": chamber["fog"], "accent": chamber["accent"], "layers": []}
+        if chamber.get("fromPhoto"):
+            # A whole chamber from one of your photos: the person-free plate far back, you in front of it.
+            # Both share aspect and overscan, so at rest they line up exactly like the original photo.
+            ph = photos.get(chamber["fromPhoto"])
+            if ph:
+                # You stand between the plate (30) and the chamber's word (16.5), so the type stays readable.
+                for lid, blend, depth, key in (("back", "opaque", 30, "plate"), ("subject", "key", 20, "subject")):
+                    entry["layers"].append({"id": lid, "blend": blend, "depth": depth, "drift": 0, "wave": 0, "aspect": ph["aspect"],
+                                            "overscan": 1.24, "files": {"lg": ph["files"][key], "sm": ph["files"][key]}})
+            manifest["chambers"].append(entry)
+            continue
         for layer in chamber["layers"]:
             src = raw_path(chamber, layer)
             if not src.exists():
@@ -349,11 +363,12 @@ def cmd_process(spec: dict) -> None:
                 "drift": layer.get("drift", 0),
                 "wave": layer.get("wave", 0),
                 "aspect": round(img.width / img.height, 4),
+                **({"overscan": layer["overscan"]} if "overscan" in layer else {}),
+                **({"exposure": layer["exposure"]} if "exposure" in layer else {}),
                 "files": files,
             })
             print(f"  ✓ processed {chamber['id']}/{layer['id']}")
         manifest["chambers"].append(entry)
-    cmd_process_photos(spec, manifest)
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2))
     print(f"Manifest → {OUT / 'manifest.json'}")
 
