@@ -33,7 +33,11 @@ npm install
 npm run dev:2027        # opens http://localhost:5173/2027.html  (/2027/ redirects there)
 ```
 
-`/` still serves the previous flat design. `npm run build` builds both pages into `dist/`.
+Locally, `/` still serves the previous flat design. `npm run build` builds both pages into `dist/`.
+
+## Deploy (Vercel)
+
+`vercel.json` serves the 2027 design at `/`; the previous design stays available at `/classic`. No environment variables are needed: the Nano Banana 3 layers are pre-generated in `public/assets/2027/`, so never add your API key or other secrets to the Vercel project.
 
 ## Regenerate the layers with Nano Banana 3
 
