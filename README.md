@@ -30,14 +30,14 @@ The page supports EN / DE / AR (RTL), dedicated phone compositions, and reduced 
 
 ```bash
 npm install
-npm run dev:2027        # opens http://localhost:5173/2027.html  (/2027/ redirects there)
+npm run dev             # http://localhost:5173/  (the previous design: npm run dev:classic → /classic.html)
 ```
 
-Locally, `/` still serves the previous flat design. `npm run build` builds both pages into `dist/`.
+`npm run build` builds both pages into `dist/`: the 2027 design as `index.html` and the previous design as `classic.html`.
 
 ## Deploy (Vercel)
 
-`vercel.json` serves the 2027 design at `/`; the previous design stays available at `/classic`. No environment variables are needed: the Nano Banana 3 layers are pre-generated in `public/assets/2027/`, so never add your API key or other secrets to the Vercel project.
+The 2027 design is the site's `index.html`, so Vercel (or any static host) serves it at `/`; `vercel.json` adds `/classic` for the previous design. No environment variables are needed: the Nano Banana 3 layers are pre-generated in `public/assets/2027/`, so never add your API key or other secrets to the Vercel project.
 
 ## Regenerate the layers with Nano Banana 3
 
@@ -58,7 +58,7 @@ npm run layers                                 # = python3 scripts/nanobanana/na
 ## Code map
 
 ```
-2027.html                        entry page for the 3D design (2027/index.html redirects to it)
+index.html                       the 2027 design (home page); classic.html is the previous design
 src/design2027/
   App2027.tsx                    TopBar, ruler, stages, footer; director → camera; Lenis; theme/locale
   stage/director.ts              scroll progress → layer poses, pointer parallax, camera state

@@ -6,11 +6,13 @@ export default defineConfig({
   plugins: [react()],
   build: {
     rollupOptions: {
-      // The current portfolio (/), the 2027 layered design (/2027.html) and a /2027/ redirect to it.
+      // The 2027 layered design is the home page; the previous design lives at /classic.html.
+      // 2027.html and 2027/ only redirect to the home page so older links keep working.
       input: {
         main: 'index.html',
-        design2027: '2027.html',
-        design2027Redirect: '2027/index.html',
+        classic: 'classic.html',
+        legacy2027: '2027.html',
+        legacy2027Dir: '2027/index.html',
       },
     },
   },
