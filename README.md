@@ -1,11 +1,18 @@
 # Sami Kazah — 2027 layered portfolio (Three.js × Nano Banana 3)
 
-The original portfolio design system (TopBar, scroll ruler, sections, project selector, aurora footer) set inside a **3D depth world**. Every section has a chamber of image layers generated with Google's **Nano Banana 3** (`gemini-nano-banana-3`), placed at real depths in a Three.js scene.
+Every section is a **pinned 3D scene** whose content is split into depth layers, set inside a world of image layers generated with Google's **Nano Banana 3** (`gemini-nano-banana-3`) and rendered with Three.js. The look is the original portfolio design system: TopBar, scroll ruler, SectionHeader, cards, chips, buttons, fonts and palette.
 
-- **Camera path:** chambers alternate right and left. Scrolling flies the camera along an S-curve between them; it looks and banks into each turn, and the layers crossfade as it goes.
-- **Content in depth:** each section's own layers (header, intro, cards) swing in and out in the same direction as the camera, at different depths and staggered.
-- **Orbital hero in 3D:** the original capability tiles orbit through the hero layers, passing in front of and behind the name. Hover shows details; click jumps to the section.
-- **Your photos as layers:** Nano Banana 3 splits each photo into a person-free plate and a person mask, and the cut-out keeps the original photo pixels. One chamber is built entirely from a personal photo (plate → you → the word "Education"), and the hero avatar breaks out of its ring.
+- **Content in depth:** a stage director turns scroll progress into a pose for every layer (position, depth, rotation, opacity), adds pointer parallax by depth, and drives the 3D camera from the same progress. Content and world move as one composition.
+- **A different choreography per section:**
+  - *Hero:* the copy splits into depth while the name and the orbiting tiles stay in the 3D scene.
+  - *Experience:* the role card enters, responsibilities are dealt in like cards, then the shelforia system-flow pipeline builds node by node with live browser telemetry.
+  - *Projects:* a horizontal multilayer track (numeral, media, text, chips at different speeds). An index bar keeps all projects visible, and the camera trucks sideways with it.
+  - *Stack:* a 3D wheel of skill categories that rotates with scroll.
+  - *Books:* 3D books that come forward in turn while their details slide in.
+  - *Education:* milestones arrive from depth into a receding staircase, then the personal photos arc in as 2.5D layered cards.
+  - *Contact:* the original form lands in depth, then holds still.
+- **Left/right camera path:** chambers alternate sides, so the camera curves, looks and banks into each turn. Content enters and leaves on the side the camera turns from.
+- **Your photos as layers:** Nano Banana 3 splits each photo into a person-free plate and a person mask, and the cut-out keeps the original photo pixels.
 
 | Chamber | Section | Layers |
 | --- | --- | --- |
@@ -17,7 +24,7 @@ The original portfolio design system (TopBar, scroll ruler, sections, project se
 | Education | credentials & gallery | your own photo, split into plate and cut-out |
 | Contact | contact & footer | sunrise over clouds · stone arch · warm mist |
 
-The page supports EN / DE / AR (RTL), dark and light themes, mobile layouts and reduced motion, and falls back to a flat layout without WebGL. Scrolling is inertial via [Lenis](https://github.com/darkroomengineering/lenis).
+The page supports EN / DE / AR (RTL), dedicated phone compositions, and reduced motion (scenes unpin into a calm stacked layout); the scenes still work without WebGL. Scrolling is inertial via [Lenis](https://github.com/darkroomengineering/lenis).
 
 ## Run it
 
@@ -49,15 +56,17 @@ npm run layers                                 # = python3 scripts/nanobanana/na
 ```
 2027.html                        entry page for the 3D design (2027/index.html redirects to it)
 src/design2027/
-  App2027.tsx                    original components + windows between them, scroll → camera, Lenis, theme/locale
-  Hero3D.tsx                     the original hero copy; the name and orbit live in the 3D scene
-  contentDepth.ts                depth transitions for each section's header, intro and cards
-  orbitTiles.ts                  the original orbit tiles drawn to textures (lucide icons)
-  engine/DepthWorld.ts           chambers, S-curve camera, crossfades, 3D orbit, particles, in-scene type
-  engine/shaders.ts              layer + particle GLSL (fog, plate edges into fog, wave)
+  App2027.tsx                    TopBar, ruler, stages, footer; director → camera; Lenis; theme/locale
+  stage/director.ts              scroll progress → layer poses, pointer parallax, camera state
+  stage/Stage.tsx                <Stage> (pinned scene) and <Layer> (one depth layer) components
+  stages/*.tsx                   the per-section scenes (experience, projects, skills, books, credentials, contact)
+  Hero3D.tsx                     hero scene; the name and orbit live in the 3D world
+  engine/DepthWorld.ts           chambers, S-curve camera with truck, crossfades, 3D orbit, particles, in-scene type
+  engine/shaders.ts              layer + particle GLSL
   engine/canvasArt.ts            in-scene type in Bricolage Grotesque, procedural fallback plates
-  LayeredPhoto.tsx               pop-out portrait avatar from the photo layers
-  styles2027.css                 overlay on src/styles/portfolio-theme.css (veils, windows, preloader)
+  orbitTiles.ts                  the original orbit tiles drawn to textures (lucide icons)
+  LayeredPhoto.tsx               pop-out portrait avatar and 2.5D photo cards
+  styles2027.css, stages.css     overlay on src/styles/portfolio-theme.css and the scene compositions
 src/components/, src/styles/     the original design system, reused unchanged
 public/assets/2027/              generated layers (WebP, lg + sm), photo splits and manifest.json
 scripts/nanobanana/              generator, keyer and scene spec

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { proceduralPlate, renderTextTexture, type DepthText } from './canvasArt';
 import { layerFragment, layerVertex, particleFragment, particleVertex } from './shaders';
 import type { OrbitTileArt } from '../orbitTiles';
+import { CHAMBER_OFFSET_X } from '../stage/director';
 
 export interface LayerManifest {
   id: string;
@@ -42,9 +43,11 @@ interface WorldOptions {
 
 /** Distance along the camera axis between two chambers. */
 const GAP = 36;
-/** Chambers alternate right / left (and slightly up / down), so every flight curves and turns. */
-const OFFSET_X = [0, 9, -8.5, 9, -8.5, 9, -8.5, 9];
+/** Chambers alternate left / right (and slightly up / down), so every flight curves and turns. */
+const OFFSET_X = CHAMBER_OFFSET_X;
 const OFFSET_Y = [0, -1.2, 0.9, -1.2, 0.9, -1.2, 0.9, -1.2];
+/** How far a stage can slide the camera sideways (world units), e.g. along the projects track. */
+const TRUCK = 5.5;
 const FOV = 45;
 const TEXT_DEPTH = 16.5;
 /** How far the camera cranes down while you read a chamber's content (world units). */
@@ -117,6 +120,8 @@ export class DepthWorld {
   private vel = 0;
   private craneTarget = 0;
   private crane = 0;
+  private truckTarget = 0;
+  private truck = 0;
   private pointerTarget = new THREE.Vector2();
   private pointer = new THREE.Vector2();
   private pointerNdc = new THREE.Vector2(9, 9);
@@ -168,10 +173,11 @@ export class DepthWorld {
 
   // ---------------------------------------------------------------- public API
 
-  /** Fractional chamber index to fly to, plus how far into the current chamber's content you are (0…1). */
-  setTarget(position: number, crane: number) {
+  /** Fractional chamber index, how far into the chamber's content you are (0…1), and a sideways truck (-1…1). */
+  setTarget(position: number, crane: number, truck = 0) {
     this.target = THREE.MathUtils.clamp(position, 0, this.chambers.length - 1);
     this.craneTarget = THREE.MathUtils.clamp(crane, 0, 1);
+    this.truckTarget = THREE.MathUtils.clamp(truck, -1, 1);
   }
 
   /** Pointer in -1…1 (y up). */
@@ -541,6 +547,7 @@ export class DepthWorld {
     this.vel += (k * k * (this.target - this.pos) - 2 * k * this.vel) * dt;
     this.pos += this.vel * dt;
     this.crane += (this.craneTarget - this.crane) * (1 - Math.exp(-dt * 4));
+    this.truck += (this.truckTarget - this.truck) * (1 - Math.exp(-dt * 4));
     this.pointer.lerp(this.pointerTarget, 1 - Math.exp(-dt * 3));
 
     const last = this.chambers.length - 1;
@@ -555,6 +562,7 @@ export class DepthWorld {
     const b = this.chambers[Math.min(cur + 1, last)].origin;
     this.p0.copy(a);
     this.p0.y -= CRANE * this.crane;
+    this.p0.x += TRUCK * this.truck;
     hermite(this.p0, b, this.tangent, t, this.camPos, this.deriv);
     const speed = this.deriv.length();
     const lateral = speed > 1e-4 && cur < last ? this.deriv.x / speed : 0;
@@ -593,6 +601,8 @@ export class DepthWorld {
         layer.fadeIn = Math.min(1, layer.fadeIn + dt * 1.2);
         let w = this.weight(chamber.index, this.pos, layer.plate) * layer.fadeIn;
         if (layer === chamber.stand && realPlate) w *= 1 - realPlate.fadeIn;
+        // A chamber's word introduces it; once its content has arrived the word steps aside.
+        if (layer.text && chamber.index > 0 && chamber.index === cur) w *= 1 - THREE.MathUtils.smoothstep(this.crane, 0.02, 0.1);
         w *= THREE.MathUtils.smoothstep(dist, 0.8, layer.plate ? 5 : 3.2);
         mesh.visible = w > 0.002;
         if (!mesh.visible) continue;

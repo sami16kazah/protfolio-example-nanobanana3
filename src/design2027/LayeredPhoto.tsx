@@ -36,3 +36,28 @@ export const PopOutAvatar: React.FC<{ layers?: PhotoLayers; assetBase: string; f
     </div>
   );
 };
+
+/**
+ * A 2.5D photograph: the person-free plate (pushed back, softly defocused), a light haze, and you
+ * (original pixels) in front. Pointer position arrives as --px / --py on the stage.
+ */
+export const LayeredCard: React.FC<{ layers?: PhotoLayers; assetBase: string; fallbackSrc: string; title: string; focus?: string }> = ({
+  layers,
+  assetBase,
+  fallbackSrc,
+  title,
+  focus = '50% 50%',
+}) => (
+  <figure className="sk27-lcard" style={{ '--focus': focus } as React.CSSProperties}>
+    {layers ? (
+      <>
+        <img className="sk27-lcard-plate" src={assetBase + layers.files.plate} alt="" aria-hidden="true" loading="lazy" />
+        <span className="sk27-lcard-haze" aria-hidden="true" />
+        <img className="sk27-lcard-subject" src={assetBase + layers.files.subject} alt={title} loading="lazy" />
+      </>
+    ) : (
+      <img className="sk27-lcard-flat" src={fallbackSrc} alt={title} loading="lazy" />
+    )}
+    <figcaption>{title}</figcaption>
+  </figure>
+);
