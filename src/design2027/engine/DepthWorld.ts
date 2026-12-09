@@ -602,7 +602,7 @@ export class DepthWorld {
         let w = this.weight(chamber.index, this.pos, layer.plate) * layer.fadeIn;
         if (layer === chamber.stand && realPlate) w *= 1 - realPlate.fadeIn;
         // A chamber's word introduces it; once its content has arrived the word steps aside.
-        if (layer.text && chamber.index > 0 && chamber.index === cur) w *= 1 - THREE.MathUtils.smoothstep(this.crane, 0.02, 0.1);
+        if (layer.text && chamber.index > 0 && chamber.index === cur) w *= 1 - THREE.MathUtils.smoothstep(this.crane, 0.0, 0.05);
         w *= THREE.MathUtils.smoothstep(dist, 0.8, layer.plate ? 5 : 3.2);
         mesh.visible = w > 0.002;
         if (!mesh.visible) continue;

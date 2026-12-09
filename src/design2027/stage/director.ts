@@ -223,7 +223,7 @@ export class StageDirector {
   }
 
   /** Scroll position that shows stage `id` at progress p (default: just after its entry). */
-  scrollTargetFor(id: string, p = FLIGHT_IN + 0.04): number | null {
+  scrollTargetFor(id: string, p = FLIGHT_IN + 0.07): number | null {
     const s = this.stages.get(id);
     if (!s || s.index < 0) return null;
     return s.top + p * Math.max(1, s.height - this.ctx.vh);

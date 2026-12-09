@@ -5,7 +5,7 @@ import { PortfolioFooter } from '../components/PortfolioFooter';
 import { SamiBrandLogo } from '../components/SamiBrandLogo';
 import { ScrollRuler } from '../components/ScrollRuler';
 import { TopBar } from '../components/TopBar';
-import { DEFAULT_PROFILE, DEFAULT_PROJECTS, PORTFOLIO_COPY, resolveAssetUrl, type Locale } from '../data/portfolioData';
+import { DEFAULT_PROFILE, PORTFOLIO_COPY, resolveAssetUrl, type Locale } from '../data/portfolioData';
 import type { DepthText } from './engine/canvasArt';
 import { DepthWorld, type ChamberManifest, type OrbitHover } from './engine/DepthWorld';
 import { Hero3D } from './Hero3D';
@@ -18,7 +18,8 @@ import { BooksStage } from './stages/BooksStage';
 import { ContactStage } from './stages/ContactStage';
 import { CredentialsStage } from './stages/CredentialsStage';
 import { ExperienceStage } from './stages/ExperienceStage';
-import { ProjectsStage, progressForProject } from './stages/ProjectsStage';
+import { GRID_PROGRESS, ProjectsStage, progressForProject } from './stages/ProjectsStage';
+import { ALL_PROJECTS, SPOTLIGHT } from './projects';
 import { SkillsStage, progressForCategory } from './stages/SkillsStage';
 
 const ASSET_BASE = new URL('./assets/2027/', document.baseURI).href;
@@ -257,13 +258,30 @@ export const App2027: React.FC = () => {
     [director, scrollToY],
   );
 
-  const selectProject = useCallback(
+  /** Spotlight project k on the animated track. */
+  const selectSpotlight = useCallback(
     (k: number) => {
       setMobileMenuOpen(false);
       const top = director.scrollTargetFor('projects', progressForProject(k));
       if (top !== null) scrollToY(top);
     },
     [director, scrollToY],
+  );
+
+  const showAllProjects = useCallback(() => {
+    setMobileMenuOpen(false);
+    const top = director.scrollTargetFor('projects', GRID_PROGRESS);
+    if (top !== null) scrollToY(top);
+  }, [director, scrollToY]);
+
+  /** Any project from the full list: its spotlight slot if it has one, otherwise the grid. */
+  const selectProject = useCallback(
+    (idx: number) => {
+      const k = SPOTLIGHT.findIndex((p) => p._id === ALL_PROJECTS[idx]?._id);
+      if (k >= 0) selectSpotlight(k);
+      else showAllProjects();
+    },
+    [selectSpotlight, showAllProjects],
   );
 
   const selectCategory = useCallback(
@@ -346,7 +364,7 @@ export const App2027: React.FC = () => {
           theme={theme}
           activeSection={activeSection}
           profile={DEFAULT_PROFILE}
-          projects={DEFAULT_PROJECTS}
+          projects={ALL_PROJECTS}
           onClose={() => setMobileMenuOpen(false)}
           onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           onChangeLocale={setLocale}
@@ -369,7 +387,7 @@ export const App2027: React.FC = () => {
               fallbackAvatar={resolveAssetUrl(DEFAULT_PROFILE.avatarUrl)}
             />
             <ExperienceStage locale={locale} />
-            <ProjectsStage locale={locale} onSelect={selectProject} />
+            <ProjectsStage locale={locale} onSelect={selectSpotlight} onShowAll={showAllProjects} />
             <SkillsStage locale={locale} onSelect={selectCategory} />
             <BooksStage locale={locale} />
             <CredentialsStage locale={locale} photos={photos} assetBase={ASSET_BASE} />

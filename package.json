@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "dev:classic": "vite --open /classic.html",
+    "sync:projects": "node scripts/sync-projects.mjs",
+    "prebuild": "node scripts/sync-projects.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "layers": "python3 scripts/nanobanana/nanobanana.py all"

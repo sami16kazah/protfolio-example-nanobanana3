@@ -42,12 +42,13 @@ export function progressForCategory(k: number, n: number): number {
 
 /** A wheel of panels 40° apart: the front one faces you, its neighbours turn away on either side. */
 function panelPose(p: number, c: StageCtx, i: number, n: number) {
-  const step = c.mobile ? 34 : 40;
+  const step = c.mobile ? 60 : 40;
   const theta = (i - spinAt(p, n)) * step * (c.rtl ? -1 : 1);
   const cos = Math.cos((theta * Math.PI) / 180);
-  const r = (c.mobile ? 0.62 : 0.36) * c.vw;
+  const r = (c.mobile ? 0.9 : 0.34) * c.vw;
   const base = flow(p, 0.04 + i * 0.015, 0.2, 0.84, 0.97, { x: c.dirIn * 50, z: -500, o: 0 }, {}, { x: c.dirOut * 55, z: 120, o: 0 });
-  const facing = cos < 0.36 ? 0 : 0.2 + 0.8 * Math.pow((cos - 0.36) / 0.64, 1.4);
+  const limit = c.mobile ? 0.3 : 0.36;
+  const facing = cos < limit ? 0 : 0.2 + 0.8 * Math.pow((cos - limit) / (1 - limit), 1.4);
   return { ...base, o: (base.o ?? 1) * facing, extra: `translateZ(${-r}px) rotateY(${theta.toFixed(2)}deg) translateZ(${r}px)` };
 }
 
@@ -76,17 +77,10 @@ export const SkillsStage: React.FC<{ locale: Locale; onSelect: (k: number, n: nu
 
   return (
     <Stage id="skills" index={3} length={4.4} className="sk27-sk">
-      <Layer depth={0.6} className="sk-head-layer" pose={(q, c) => flow(q, 0, 0.15, 0.84, 0.96, { x: c.dirIn * 40, z: -500, o: 0 }, {}, { x: c.dirOut * 40, z: 160, o: 0 })}>
-        <SectionHeader code={copy.sections.skills.code} label={copy.sections.skills.label} meta={copy.sections.skills.meta} />
-        <h2 className="sk-display-h2">
-          {copy.skills.heading} <span className="sk-brand-highlight">{copy.skills.headingAccent}</span>
-        </h2>
-        <p className="sk-lead">{copy.skills.subtitle}</p>
-      </Layer>
 
 
       {groups.map((g, i) => (
-        <Layer key={g.cat} depth={1} className="sk-panel-layer" pose={(q, c) => panelPose(q, c, i, n)}>
+        <Layer key={g.cat} depth={1} className={`sk-panel-layer ${active === i ? 'is-front' : ''}`} pose={(q, c) => panelPose(q, c, i, n)}>
           <div className={`sk-panel ${active === i ? 'is-front' : ''}`}>
             <div className="sk-panel-head">
               <span className="sk-micro-label">
@@ -98,6 +92,14 @@ export const SkillsStage: React.FC<{ locale: Locale; onSelect: (k: number, n: nu
           </div>
         </Layer>
       ))}
+
+      <Layer depth={0.6} className="sk-head-layer" pose={(q, c) => flow(q, 0, 0.15, 0.84, 0.96, { x: c.dirIn * 40, z: -500, o: 0 }, {}, { x: c.dirOut * 40, z: 160, o: 0 })}>
+        <SectionHeader code={copy.sections.skills.code} label={copy.sections.skills.label} meta={copy.sections.skills.meta} />
+        <h2 className="sk-display-h2">
+          {copy.skills.heading} <span className="sk-brand-highlight">{copy.skills.headingAccent}</span>
+        </h2>
+        <p className="sk-lead">{copy.skills.subtitle}</p>
+      </Layer>
 
       <Layer depth={0.9} className="sk-index-layer" pose={(q, c) => flow(q, 0.08, 0.22, 0.84, 0.95, { x: c.dirIn * 30, z: -300, o: 0 }, {}, { x: c.dirOut * 30, o: 0 })}>
         {groups.map((g, k) => (

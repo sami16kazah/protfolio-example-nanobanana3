@@ -55,7 +55,7 @@ const ORBIT_DEFS = [
   { id: 'pg', code: '05', label: 'PostgreSQL', detail: 'Immutable GoBD Ledger & Indexing', accent: '#6366f1', target: 'skills', Icon: Database },
   { id: 'gobd', code: '06', label: 'GoBD & XRechnung', detail: 'EN 16931 & ZUGFeRD Compliance', accent: '#14b8a6', target: 'experience', Icon: ShieldCheck },
   { id: 'node', code: '07', label: 'Node.js & APIs', detail: 'Event-Driven Services & Sync', accent: '#22c55e', target: 'skills', Icon: Server },
-  { id: 'books', code: '08', label: '18,000+ Readers', detail: 'Published CS & Compiler Author', accent: '#f97316', target: 'books', Icon: BookOpen },
+  { id: 'books', code: '08', label: '23,000+ Readers', detail: 'Published CS & Compiler Author', accent: '#f97316', target: 'books', Icon: BookOpen },
   { id: 'spring', code: '09', label: 'Java & Spring', detail: 'Enterprise Backend & OOP', accent: '#8b5cf6', target: 'skills', Icon: Cpu },
   { id: 'mongo', code: '10', label: 'MongoDB', detail: 'Flexible CMS & Document Models', accent: '#16a34a', target: 'skills', Icon: Terminal },
   { id: 'cloudvibe', code: '11', label: 'cloudvibe GmbH', detail: 'Software & Cloud Systems · Goch', accent: '#2563eb', target: 'experience', Icon: Briefcase },
@@ -168,7 +168,7 @@ export const OrbitalHero: React.FC<OrbitalHeroProps> = ({
     'AWS FRANKFURT · MULTI-TENANT CLOUD',
     'TYPESCRIPT · REACT · NEXT.JS · NODE.JS',
     'POSTGRESQL · MONGODB · GOBD / XRECHNUNG',
-    'PUBLISHED CS AUTHOR · 18,000+ DOWNLOADS',
+    'PUBLISHED CS AUTHOR · 23,000+ DOWNLOADS',
     'GOCH, GERMANY · EN / DE / AR',
   ];
 

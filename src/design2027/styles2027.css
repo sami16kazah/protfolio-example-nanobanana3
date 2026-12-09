@@ -16,6 +16,11 @@
   background: transparent;
 }
 
+/* Lenis does the smoothing here; native smooth scrolling on top of it would lag every jump. */
+html {
+  scroll-behavior: auto !important;
+}
+
 html.sk27-pointer,
 html.sk27-pointer body {
   cursor: pointer;

@@ -12,3 +12,10 @@ export const CHAMBER_PALETTE: Record<ChamberId, { fog: string; accent: string }>
   credentials: { fog: '#0c1424', accent: '#38bdf8' },
   contact: { fog: '#16101a', accent: '#ffb38a' },
 };
+
+/** Small labels the original copy does not have. */
+export const LABELS = {
+  en: { education: 'Education', certifications: 'Certifications', certificate: 'Certificate', allProjects: 'All projects', live: 'Live', code: 'Code', video: 'Video', downloads: 'Combined downloads', downloadsCount: '23,000+' },
+  de: { education: 'Ausbildung', certifications: 'Zertifikate', certificate: 'Zertifikat', allProjects: 'Alle Projekte', live: 'Live', code: 'Code', video: 'Video', downloads: 'Downloads insgesamt', downloadsCount: '23.000+' },
+  ar: { education: 'التعليم', certifications: 'الشهادات', certificate: 'شهادة', allProjects: 'جميع المشاريع', live: 'مباشر', code: 'الكود', video: 'فيديو', downloads: 'تحميل للكتب', downloadsCount: '+23,000' },
+} as const;

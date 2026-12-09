@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowUpRight, CheckCircle2, Cloud, Database, Globe, MonitorSmartphone, ShieldCheck } from 'lucide-react';
 import { SectionHeader } from '../../components/SectionHeader';
 import { DEFAULT_JOBS, PORTFOLIO_COPY, getLocalizedList, getLocalizedText, resolveAssetUrl, type Locale } from '../../data/portfolioData';
-import { flow, lerp, mix, seg, smooth, type Pose, type StageCtx } from '../stage/director';
+import { flow, mix, seg, smooth, type Pose, type StageCtx } from '../stage/director';
 import { Layer, Stage } from '../stage/Stage';
 
 const IN = [0, 0.16] as const;
@@ -120,8 +120,10 @@ export const ExperienceStage: React.FC<{ locale: Locale }> = ({ locale }) => {
             // Dealt one by one from the far side, landing in a slightly fanned column.
             const t0 = 0.2 + i * 0.075;
             const land = smooth(seg(p, t0, t0 + 0.11));
-            const rest: Pose = { rz: i % 2 ? 1.2 : -1.2 };
-            const from: Pose = { x: -c.dirIn * 62, y: -10 + i * 4, z: -260, ry: c.dirIn * 42, rz: i % 2 ? 9 : -9, o: 0 };
+            const rest: Pose = {};
+            // Dealt in from the outer edge of their own column (right in LTR, left in RTL), never across the heading.
+            const side = c.rtl ? -1 : 1;
+            const from: Pose = { x: side * 62, y: -8, z: -260, ry: -side * 42, o: 0 };
             let pose = mix(from, rest, land);
             const r = smooth(seg(p, 0.55, 0.62)) * (1 - smooth(seg(p, 0.8, 0.86)));
             if (r > 0) pose = mix(pose, { ...pose, z: -340, x: 3, o: 0.12, blur: 2.5 }, r);
@@ -160,7 +162,7 @@ export const ExperienceStage: React.FC<{ locale: Locale }> = ({ locale }) => {
             className={`xp-node xp-node-${k}`}
             pose={(p) => {
               const t0 = 0.6 + k * 0.04;
-              const pop = flow(p, t0, t0 + 0.08, 0.8 + k * 0.01, 0.87, { z: -500, y: 10, rx: 30, o: 0 }, { z: lerp(0, 40, k / 3) }, { z: 260, y: -16, o: 0 });
+              const pop = flow(p, t0, t0 + 0.08, 0.8 + k * 0.01, 0.87, { z: -500, y: 10, rx: 30, o: 0 }, {}, { z: 260, y: -16, o: 0 });
               return pop;
             }}
           >

@@ -6,7 +6,7 @@ Every section is a **pinned 3D scene** whose content is split into depth layers,
 - **A different choreography per section:**
   - *Hero:* the copy splits into depth while the name and the orbiting tiles stay in the 3D scene.
   - *Experience:* the role card enters, responsibilities are dealt in like cards, then the shelforia system-flow pipeline builds node by node with live browser telemetry.
-  - *Projects:* a horizontal multilayer track (numeral, media, text, chips at different speeds). An index bar keeps all projects visible, and the camera trucks sideways with it.
+  - *Projects:* the first three projects marked *featured* in the dashboard play as a horizontal multilayer track (numeral, media, text, aligned chips). Every project from the dashboard then follows in an aligned grid, as a list on phones, and the camera trucks sideways with the track.
   - *Stack:* a 3D wheel of skill categories that rotates with scroll.
   - *Books:* 3D books that come forward in turn while their details slide in.
   - *Education:* milestones arrive from depth into a receding staircase, then the personal photos arc in as 2.5D layered cards.
@@ -38,6 +38,10 @@ npm run dev             # http://localhost:5173/  (the previous design: npm run 
 ## Deploy (Vercel)
 
 The 2027 design is the site's `index.html`, so Vercel (or any static host) serves it at `/`; `vercel.json` adds `/classic` for the previous design. No environment variables are needed: the Nano Banana 3 layers are pre-generated in `public/assets/2027/`, so never add your API key or other secrets to the Vercel project.
+
+## Projects come from the dashboard
+
+`scripts/sync-projects.mjs` reads the projects from the portfolio dashboard's public page (`PORTFOLIO_SOURCE_URL`, default `https://portfoilo-eta-ivory.vercel.app/`) and writes `src/design2027/data/projects.generated.ts`. It runs automatically before every build (`prebuild`), so each Vercel deploy picks up the current list, order and *featured* flags. If the dashboard can't be reached, the last synced list is kept. Run it by hand with `npm run sync:projects`.
 
 ## Regenerate the layers with Nano Banana 3
 
