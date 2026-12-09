@@ -1,0 +1,9 @@
+node_modules
+dist
+*.tsbuildinfo
+.DS_Store
+*.local
+
+# Nano Banana raw generations (large, regenerable)
+.nanobanana/
+__pycache__/

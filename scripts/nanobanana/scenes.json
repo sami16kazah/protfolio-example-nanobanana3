@@ -1,0 +1,222 @@
+{
+  "model": "gemini-nano-banana-3",
+  "imageSize": "1K",
+  "aspectRatio": "16:9",
+  "style": "Art direction: cinematic matte painting for a premium 2027 portfolio website. Photoreal with painterly atmosphere, volumetric light, atmospheric perspective, rich but restrained palette of deep indigo and ink-blue shadows, warm amber lamplight, soft peach highlights. High dynamic range, subtle film grain, anamorphic softness. Absolutely no text, no letters, no numbers, no logos, no watermark, no UI, no frames, no borders, no people.",
+  "keyInstructions": {
+    "green": "Render ONLY these elements, isolated on a perfectly flat, uniform, pure chroma-key green (#00FF00) background. The background must be one single flat green colour edge to edge: no gradient, no vignette, no floor, no horizon, no sky, no shadows, no reflections and no glow on the background. Do not use any green on the elements themselves and avoid green colour spill. Crisp, clean silhouettes, generous empty green space between elements.",
+    "magenta": "Render ONLY these elements, isolated on a perfectly flat, uniform, pure chroma-key magenta (#FF00FF) background. The background must be one single flat magenta colour edge to edge: no gradient, no vignette, no floor, no horizon, no sky, no shadows, no reflections and no glow on the background. Do not use any magenta or pink on the elements themselves and avoid colour spill. Crisp, clean silhouettes, generous empty magenta space between elements.",
+    "black": "Render ONLY these luminous elements on a perfectly pure black (#000000) background, so the image can be composited with additive (screen) blending. Everything that is not glowing must be pure black. No ground, no sky, no frame."
+  },
+  "layerPreamble": "The attached reference image is the background plate of this scene. Create a separate depth layer that will be composited in front of it in a layered 3D parallax website. Match the reference's lighting direction, colour palette, atmosphere, scale and level of detail exactly, as if the elements were cut out of the same photograph.",
+  "chambers": [
+    {
+      "id": "hero",
+      "fog": "#0d1024",
+      "accent": "#f3b670",
+      "layers": [
+        {
+          "id": "back",
+          "blend": "opaque",
+          "depth": 30,
+          "prompt": "A vast sky at blue hour seen from high above a sea of clouds. Towering cumulus cathedrals glow at their rims with warm amber light from a sun just below the horizon; the upper sky fades into deep indigo with a few faint stars. Calm, majestic, enormous scale. Keep the centre of the frame quiet and open, as negative space for large typography."
+        },
+        {
+          "id": "far",
+          "blend": "key",
+          "key": "green",
+          "depth": 21,
+          "drift": 0.25,
+          "prompt": "Distant floating islands of rock carrying monumental library architecture: slender arched stone towers with hundreds of tiny glowing amber windows, connected by thin bridges and staircases, wrapped in haze. Two clusters, one in the lower left third and one in the lower right third of the frame; the centre is empty."
+        },
+        {
+          "id": "mid",
+          "blend": "key",
+          "key": "green",
+          "depth": 12,
+          "drift": 0.4,
+          "prompt": "A loose constellation of eight to ten floating antique leather-bound books, several open with pages fanning in the wind, drifting at different angles and sizes, warmly lit from below with amber rim light. Place them around the edges of the frame (top left, right side, bottom); keep the centre and the left middle area empty."
+        },
+        {
+          "id": "near",
+          "blend": "add",
+          "depth": 5,
+          "wave": 1,
+          "prompt": "Soft, luminous wisps of cloud and mist drifting across the bottom edge and the corners of the frame, faintly lit in warm amber and cool blue, with a few tiny glowing specks of dust."
+        }
+      ]
+    },
+    {
+      "id": "experience",
+      "fog": "#0e1622",
+      "accent": "#7dd3fc",
+      "layers": [
+        {
+          "id": "back",
+          "blend": "opaque",
+          "depth": 30,
+          "prompt": "A misty dawn over the flat Lower Rhine landscape in western Germany: endless meadows, lines of tall poplar trees, a red-brick farmhouse and a small windmill far away, a calm wide river reflecting a pale gold and blue sky, low fog banks lying on the fields. Quiet, poetic, contemporary landscape photography. Keep the upper centre of the sky calm."
+        },
+        {
+          "id": "mid",
+          "blend": "key",
+          "key": "green",
+          "depth": 13,
+          "drift": 0.35,
+          "prompt": "Four levitating monolithic slabs of translucent frosted glass of different heights, like abstract data-centre server towers, each filled with fine vertical lines of soft cyan and white light and subtle internal refractions, hovering above nothing. Two on the left side and two on the right side of the frame; the centre stays empty."
+        },
+        {
+          "id": "near",
+          "blend": "add",
+          "depth": 5,
+          "wave": 1,
+          "prompt": "Flowing streams of tiny glowing data particles and thin curved light trails sweeping diagonally from the lower left to the upper right corner, soft cyan and warm amber, with gentle bokeh."
+        }
+      ]
+    },
+    {
+      "id": "projects",
+      "fog": "#120d0a",
+      "accent": "#e9a85b",
+      "layers": [
+        {
+          "id": "back",
+          "blend": "opaque",
+          "depth": 30,
+          "prompt": "The interior of an infinite antiquarian library: a cathedral-scale hall of dark carved wooden bookshelves rising into darkness, rolling brass ladders, green-shaded brass reading lamps, dust glowing in long shafts of warm light falling from a high round window. A deep one-point perspective with the vanishing point in the centre."
+        },
+        {
+          "id": "mid",
+          "blend": "key",
+          "key": "magenta",
+          "depth": 13,
+          "drift": 0.3,
+          "prompt": "Floating fragments of architecture: two tall antique wooden bookshelf sections packed with old leather and cloth-bound books, and a section of an ornate wrought-iron spiral staircase, all drifting in mid-air. Place them at the far left and far right edges of the frame, warmly lit by lamplight; the centre stays empty."
+        },
+        {
+          "id": "near",
+          "blend": "key",
+          "key": "magenta",
+          "depth": 5,
+          "drift": 0.5,
+          "prompt": "Close to the camera: a few old leather-bound books, a brass magnifying glass and several loose yellowed handwritten pages with illegible faded ink flourishes floating at the very edges and corners of the frame, slightly soft as if in shallow depth of field. The centre stays empty."
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "fog": "#0b0a1a",
+      "accent": "#a78bfa",
+      "layers": [
+        {
+          "id": "back",
+          "blend": "opaque",
+          "depth": 30,
+          "prompt": "A vast dark cavern of polished obsidian and hexagonal basalt columns. An aurora of violet, teal and pale gold light ripples across the high ceiling and is mirrored in a perfectly still black lake on the floor. Mysterious, precise, futuristic."
+        },
+        {
+          "id": "mid",
+          "blend": "key",
+          "key": "magenta",
+          "depth": 13,
+          "drift": 0.35,
+          "prompt": "Large floating crystalline formations: faceted clear quartz and smoky glass polyhedra with delicate engraved circuit-like lines that glow softly teal and gold from within, refracting light. Two clusters, one on the left third and one on the right third of the frame; the centre stays empty."
+        },
+        {
+          "id": "near",
+          "blend": "add",
+          "depth": 5,
+          "wave": 1,
+          "prompt": "Fine glowing particles and tiny sharp light shards suspended in the air, teal, violet and pale gold, denser at the edges of the frame, a few with soft bokeh."
+        }
+      ]
+    },
+    {
+      "id": "books",
+      "fog": "#0d0b16",
+      "accent": "#f0c27a",
+      "layers": [
+        {
+          "id": "back",
+          "blend": "opaque",
+          "depth": 30,
+          "prompt": "A traditional Damascene courtyard house at night: a tall arched iwan, ablaq stonework in alternating black and cream stripes, a marble fountain with a jasmine tree and a bitter-orange tree, carved wooden geometric lattice windows glowing warm amber from inside, a starry deep indigo sky above the open courtyard. Serene, timeless."
+        },
+        {
+          "id": "mid",
+          "blend": "key",
+          "key": "green",
+          "depth": 13,
+          "drift": 0.4,
+          "prompt": "Floating cream manuscript pages and one large open hand-bound book decorated with abstract gold geometric ornament and illuminated borders, no readable writing, drifting gracefully, lit by warm candlelight. Arranged on the left and right sides of the frame; the centre stays empty."
+        },
+        {
+          "id": "near",
+          "blend": "key",
+          "key": "green",
+          "depth": 5,
+          "drift": 0.25,
+          "prompt": "Three ornate pierced brass lanterns with intricate geometric cut-out patterns, glowing warmly from within, hanging on thin chains from the top edge of the frame at different heights near the left and right edges, plus a few small white jasmine blossoms drifting in the air."
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "fog": "#16101a",
+      "accent": "#ffb38a",
+      "layers": [
+        {
+          "id": "back",
+          "blend": "opaque",
+          "depth": 30,
+          "prompt": "Sunrise over an endless ocean of clouds, a thin brilliant horizon line, the sky blending from deep indigo at the top to warm peach and gold near the horizon, a sense of open possibility and calm. Wide, minimal, luminous."
+        },
+        {
+          "id": "mid",
+          "blend": "key",
+          "key": "magenta",
+          "depth": 14,
+          "drift": 0.3,
+          "prompt": "A single minimal monumental freestanding archway of pale weathered stone standing on a small floating island of rock with a few roots hanging beneath it, rim-lit warmly by golden sunrise light coming from behind it. The opening of the arch is completely empty: only the flat background colour is visible through it, with no light beams, rays or glow. Placed in the right third of the frame. Everything else is empty."
+        },
+        {
+          "id": "near",
+          "blend": "add",
+          "depth": 5,
+          "wave": 1,
+          "prompt": "Soft, luminous cloud wisps in warm peach and pale gold drifting along the bottom edge and the lower corners of the frame."
+        }
+      ]
+    }
+  ],
+  "photoPrompts": {
+    "plate": "Edit this photograph: remove the person completely and reconstruct the scene behind them naturally and convincingly, as if the photo had been taken without anyone in it. Keep everything else exactly the same: identical framing, camera position, perspective, lighting, colours, sharpness and grain. Do not add any new objects or people and do not change the composition.",
+    "subject": "Edit this photograph: keep the person exactly as they are, in exactly the same position, size, crop and pose. Do not change the face, identity, expression, skin, hair, beard, clothing or proportions in any way. Replace everything that is not the person (the entire background, sky, water, ground, trees, buildings and objects) with a perfectly flat, uniform, pure chroma-key green (#00FF00) from edge to edge. Accurate silhouette edges including hair. No shadow, no glow, no outline, no green spill on the person."
+  },
+  "photos": [
+    {
+      "id": "portrait",
+      "src": "public/assets/images/sami.jpg",
+      "aspectRatio": "1:1",
+      "title": "Portrait"
+    },
+    {
+      "id": "park",
+      "src": "public/assets/gallery/Img0.jpg",
+      "aspectRatio": "1:1",
+      "title": "Portrait & Outdoors"
+    },
+    {
+      "id": "canal",
+      "src": "public/assets/gallery/Img1.jpg",
+      "aspectRatio": "16:9",
+      "title": "Goch & Niederrhein"
+    },
+    {
+      "id": "pier",
+      "src": "public/assets/gallery/Img3.jpg",
+      "aspectRatio": "3:4",
+      "title": "Project Milestone"
+    }
+  ]
+}
