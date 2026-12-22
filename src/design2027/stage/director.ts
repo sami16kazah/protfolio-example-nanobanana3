@@ -1,8 +1,7 @@
 /**
- * Stage director: every section is a pinned stage whose content is split into depth layers.
- * Each layer has a pose function of the stage's scroll progress p (0…1); the director applies
- * them every frame, adds pointer parallax by depth, and derives the 3D camera from the same progress,
- * so the HTML layers and the Three.js chambers move as one composition.
+ * Stage director: every section is a stage on one continuous camera move (see engine/Journey.ts).
+ * Scrolling is time. While a stage holds, its layers follow pose functions of its own progress p (0…1);
+ * between two stages the camera dives, and the whole content sheet is flown through together with the picture.
  */
 
 export interface Pose {
@@ -26,10 +25,6 @@ export interface Pose {
 export interface StageCtx {
   mobile: boolean;
   rtl: boolean;
-  /** Side the content enters from (-1 left, 1 right), matching the camera's turn into this chamber. */
-  dirIn: number;
-  /** Side the content leaves towards. */
-  dirOut: number;
   vw: number;
   vh: number;
 }
@@ -53,24 +48,34 @@ interface StageReg {
   layers: Set<LayerReg>;
   top: number;
   height: number;
-  flightIn: boolean;
-  flightOut: boolean;
-  truck?: (hold: number, ctx: StageCtx) => number;
+  /** Share of the track (or, for long stages, screens) the arriving camera needs. */
+  flightIn: number;
+  flightOut: number;
+  /** Which picture of the journey this stage lives in, and how far the camera keeps drifting while it holds. */
+  picture: number;
+  drift: number;
+  view: HTMLElement | null;
+  raw: HTMLElement | null;
+  shade: HTMLElement | null;
+  shown: string;
   listeners: Set<(p: number) => void>;
   lastP: number;
 }
 
 export interface CameraState {
-  pos: number;
-  crane: number;
-  truck: number;
+  /** Position on the journey (see Journey). */
+  u: number;
+  /** 1 once the journey has returned to orbit. */
+  finale: number;
   stageId: string;
 }
 
-/** Chamber lateral offsets in the 3D world; content directions are derived from them. */
-export const CHAMBER_OFFSET_X = [0, 9, -9, 9, -8.5, 9, -8.5, 9];
+/** What the director needs to know about the camera to move a content sheet with it. */
+export interface CameraView {
+  sheet(picture: number): { s: number; ox: number; oy: number };
+}
 
-/** Scroll share (of a stage's pinned range) used by the camera flight in and out. */
+/** Scroll share (of a stage's track) used by the camera flight in and out. */
 export const FLIGHT_IN = 0.16;
 export const FLIGHT_OUT = 0.84;
 
@@ -121,7 +126,7 @@ export class StageDirector {
   private pointerTarget = { x: 0, y: 0 };
   private raf = 0;
   private running = false;
-  ctx: StageCtx = { mobile: false, rtl: false, dirIn: 1, dirOut: -1, vw: 1, vh: 1 };
+  ctx: StageCtx = { mobile: false, rtl: false, vw: 1, vh: 1 };
   enabled = true;
 
   constructor(private onFrame?: (camera: CameraState) => void) {}
@@ -153,7 +158,7 @@ export class StageDirector {
     id: string,
     el: HTMLElement,
     index: number,
-    opts: { flightIn: boolean; flightOut: boolean; truck?: (hold: number, ctx: StageCtx) => number },
+    opts: { flightIn: number; flightOut: number; picture: number; drift: number },
   ) {
     const existing = this.stages.get(id);
     const reg: StageReg = {
@@ -165,7 +170,12 @@ export class StageDirector {
       height: 0,
       flightIn: opts.flightIn,
       flightOut: opts.flightOut,
-      truck: opts.truck,
+      picture: opts.picture,
+      drift: opts.drift,
+      view: el.querySelector<HTMLElement>(':scope > .sk27-stage-view'),
+      raw: el.querySelector<HTMLElement>(':scope > .sk27-stage-raw'),
+      shade: el.querySelector<HTMLElement>(':scope > .sk27-stage-shade'),
+      shown: '',
       listeners: existing?.listeners ?? new Set(),
       lastP: -1,
     };
@@ -181,7 +191,7 @@ export class StageDirector {
     let stage = this.stages.get(stageId);
     if (!stage) {
       // Layers can mount before their stage registers; park them on a placeholder.
-      stage = { id: stageId, el: el, index: -1, layers: new Set(), top: 0, height: 0, flightIn: false, flightOut: false, listeners: new Set(), lastP: -1 };
+      stage = { id: stageId, el: el, index: -1, layers: new Set(), top: 0, height: 0, flightIn: 0, flightOut: 1, picture: 0, drift: 0, view: null, raw: null, shade: null, shown: '', listeners: new Set(), lastP: -1 };
       this.stages.set(stageId, stage);
     }
     const layer: LayerReg = { el, fn, parallax, last: '', lastO: '', lastF: '', hidden: false };
@@ -194,7 +204,7 @@ export class StageDirector {
   subscribe(stageId: string, fn: (p: number) => void) {
     let stage = this.stages.get(stageId);
     if (!stage) {
-      stage = { id: stageId, el: document.body, index: -1, layers: new Set(), top: 0, height: 0, flightIn: false, flightOut: false, listeners: new Set(), lastP: -1 };
+      stage = { id: stageId, el: document.body, index: -1, layers: new Set(), top: 0, height: 0, flightIn: 0, flightOut: 1, picture: 0, drift: 0, view: null, raw: null, shade: null, shown: '', listeners: new Set(), lastP: -1 };
       this.stages.set(stageId, stage);
     }
     stage.listeners.add(fn);
@@ -206,7 +216,8 @@ export class StageDirector {
   measure() {
     this.ctx.vw = window.innerWidth;
     this.ctx.vh = window.innerHeight;
-    this.ctx.mobile = window.innerWidth < 768;
+    // Portrait tablets get the phone arrangement too: the pictures are cropped to a tall slice there.
+    this.ctx.mobile = window.innerWidth < 768 || window.innerWidth <= window.innerHeight;
     for (const s of this.stages.values()) {
       if (s.index < 0) continue;
       s.top = absTop(s.el);
@@ -229,54 +240,92 @@ export class StageDirector {
     return s.top + p * Math.max(1, s.height - this.ctx.vh);
   }
 
-  private dirs(index: number) {
-    const X = CHAMBER_OFFSET_X;
-    const prev = X[index - 1];
-    const next = X[index + 1];
-    const dirIn = prev === undefined ? 1 : Math.sign(X[index] - prev) || 1;
-    const dirOut = next === undefined ? -1 : -Math.sign(next - X[index]) || -1;
-    return { dirIn, dirOut };
+  /** The page has moved on from this stage to what follows it. */
+  hasLeft(id: string): boolean {
+    const s = this.stages.get(id);
+    return !!s && s.index >= 0 && window.scrollY + this.ctx.vh * 0.4 > s.top + s.height;
+  }
+
+  /** Scroll range in which the camera rests in this stage's picture. */
+  private hold(s: StageReg): [number, number] {
+    const track = Math.max(1, s.height - this.ctx.vh);
+    return [s.top + Math.min(s.flightIn * track, s.flightIn > 0.3 ? 1.15 * this.ctx.vh : Infinity), s.top + s.flightOut * track];
   }
 
   camera(y: number): CameraState {
     const stages = this.ordered();
-    let pos = 0;
-    let crane = 0;
-    let truck = 0;
-    let stageId = stages[0]?.id ?? 'hero';
-    let prevTruckEnd = 0;
-    for (const s of stages) {
-      if (y < s.top) break;
-      stageId = s.id;
-      const p = this.progressOf(s, y);
-      const { dirIn, dirOut } = this.dirs(s.index);
-      const ctx = { ...this.ctx, dirIn, dirOut };
-      const holdStart = s.flightIn ? FLIGHT_IN : 0;
-      const holdEnd = s.flightOut ? FLIGHT_OUT : 1;
-      const hold = seg(p, holdStart, holdEnd);
-      const t = s.truck ? s.truck(hold, ctx) : 0;
-      if (s.flightIn && p < FLIGHT_IN) {
-        // Second half of the flight: keep the previous chamber's exit offsets so the path stays continuous.
-        pos = s.index - 0.5 + 0.5 * smooth(p / FLIGHT_IN);
-        crane = 1;
-        truck = prevTruckEnd;
-      } else if (s.flightOut && p > FLIGHT_OUT) {
-        pos = s.index + 0.5 * smooth((p - FLIGHT_OUT) / (1 - FLIGHT_OUT));
-        crane = 1;
-        truck = s.truck ? s.truck(1, ctx) : 0;
-      } else {
-        pos = s.index;
-        crane = hold;
-        truck = t;
-      }
-      prevTruckEnd = s.truck ? s.truck(1, ctx) : 0;
-      // Past the end of a stage without an exit flight (e.g. the footer after the last stage).
-      if (!s.flightOut && y > s.top + s.height - this.ctx.vh) {
-        const docEnd = document.documentElement.scrollHeight - this.ctx.vh;
-        crane = clamp01(0.6 + 0.4 * ((y - (s.top + s.height - this.ctx.vh)) / Math.max(1, docEnd - (s.top + s.height - this.ctx.vh))));
-      }
+    if (!stages.length) return { u: 0, finale: 0, stageId: 'hero' };
+    let k = 0;
+    while (k < stages.length - 1 && y >= this.hold(stages[k + 1])[0]) k++;
+    const s = stages[k];
+    const [a, b] = this.hold(s);
+    const next = stages[k + 1];
+    const end = s.picture + s.drift;
+    if (y <= b || !next) {
+      const last = k === stages.length - 1;
+      return { u: s.picture + s.drift * seg(y, a, b), finale: last ? 1 : 0, stageId: s.id };
     }
-    return { pos, crane, truck, stageId };
+    const t = seg(y, b, this.hold(next)[0]);
+    const back = next.picture < s.picture;
+    return {
+      u: lerp(end, next.picture, lerp(t, smooth(t), 0.85)),
+      finale: back ? smooth(seg(t, 0.45, 0.95)) : 0,
+      stageId: t > 0.6 ? next.id : s.id,
+    };
+  }
+
+  /**
+   * Move whole content sheets with the camera. A sheet hangs a little in front of its picture, so it arrives
+   * after it and is flown through before the camera reaches the frame.
+   */
+  placeViews(cam: CameraView) {
+    if (!this.enabled) return;
+    const y = window.scrollY;
+    const stages = this.ordered();
+    stages.forEach((s, k) => {
+      if (!s.view) return;
+      if (this.ctx.mobile && s.el.classList.contains('is-unpin-mobile')) {
+        // A long form scrolls like a normal page there.
+        if (s.shown !== 'page') s.view.style.cssText = 'visibility: visible; opacity: 1;';
+        s.shown = 'page';
+        return;
+      }
+      const from = k === 0 ? -1 : this.hold(stages[k - 1])[1];
+      const to = k === stages.length - 1 ? Infinity : this.hold(stages[k + 1])[0];
+      let o = 0;
+      let size = 1;
+      let origin = '50% 50%';
+      let rel = 1;
+      if (y > from && y < to) {
+        const v = cam.sheet(s.picture);
+        rel = v.s;
+        o = rel < 1 ? smooth(seg(rel, 0.55, 0.94)) : 1 - smooth(seg(rel, 1.14, 1.95));
+        size = rel < 1 ? Math.pow(rel, 0.85) : Math.pow(rel, 1.3);
+        origin = `${v.ox.toFixed(1)}px ${v.oy.toFixed(1)}px`;
+      }
+      const flat = Math.abs(size - 1) < 0.0004;
+      // While the picture only drifts, the sheet stays put: text must not swim under the reader's eyes.
+      const calm = rel >= 1 && rel < 1.14;
+      const key = o < 0.01 ? 'off' : flat || calm ? 'on' : `${size.toFixed(4)}|${o.toFixed(3)}|${origin}`;
+      if (key === s.shown) return;
+      s.shown = key;
+      const st = s.view.style;
+      if (key === 'off') {
+        st.visibility = 'hidden';
+        st.opacity = '0';
+      } else {
+        const rest = Math.pow(1.14, 1.3);
+        st.visibility = 'visible';
+        st.opacity = key === 'on' ? '1' : o.toFixed(3);
+        st.transformOrigin = origin;
+        st.transform = key === 'on' ? 'none' : `scale(${(rel > 1 ? size / rest : size).toFixed(4)})`;
+      }
+      for (const el of [s.raw, s.shade]) {
+        if (!el) continue;
+        el.style.visibility = st.visibility;
+        el.style.opacity = st.opacity;
+      }
+    });
   }
 
   private frame() {
@@ -286,15 +335,14 @@ export class StageDirector {
     this.pointer.y += (this.pointerTarget.y - this.pointer.y) * 0.08;
 
     for (const s of this.ordered()) {
-      const near = y > s.top - vh * 1.1 && y < s.top + s.height + vh * 0.1;
+      const near = y > s.top - vh * 1.8 && y < s.top + s.height + vh * 0.9;
       const p = this.progressOf(s, y);
       if (near && Math.abs(p - s.lastP) > 0.0005) {
         s.lastP = p;
         s.listeners.forEach((fn) => fn(p));
       }
       if (!near || !this.enabled) continue;
-      const { dirIn, dirOut } = this.dirs(s.index);
-      const ctx: StageCtx = { ...this.ctx, dirIn, dirOut };
+      const ctx = this.ctx;
       s.el.style.setProperty('--px', this.pointer.x.toFixed(3));
       s.el.style.setProperty('--py', this.pointer.y.toFixed(3));
       for (const layer of s.layers) this.apply(layer, layer.fn(p, ctx));
@@ -341,6 +389,10 @@ export class StageDirector {
   /** Clear every transform (used when switching to the static, reduced-motion layout). */
   reset() {
     for (const s of this.stages.values()) {
+      s.view?.removeAttribute('style');
+      s.raw?.removeAttribute('style');
+      s.shade?.removeAttribute('style');
+      s.shown = '';
       for (const l of s.layers) {
         l.el.style.transform = '';
         l.el.style.opacity = '';
@@ -352,3 +404,8 @@ export class StageDirector {
     }
   }
 }
+
+/** Appear at `at`, over `dur` of the stage's progress, out of `from`. */
+export const enter = (p: number, at: number, dur: number, from: Pose, rest: Pose = {}): Pose => mix({ o: 0, ...from }, rest, easeOut(seg(p, at, at + dur)));
+/** …and leave towards `to`. */
+export const leave = (p: number, at: number, dur: number, pose: Pose, to: Pose): Pose => (p <= at ? pose : mix(pose, { ...to, o: to.o ?? 0 }, smooth(seg(p, at, at + dur))));

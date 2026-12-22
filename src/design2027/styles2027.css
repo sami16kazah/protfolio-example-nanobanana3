@@ -1,16 +1,8 @@
 /* ==========================================================================
    Sami Kazah · 2027 layer
-   The original portfolio design system (portfolio-theme.css) over a Three.js
-   depth world built from Nano Banana 3 layers. Only additions and overrides here.
+   The original portfolio design system (portfolio-theme.css) inside one continuous
+   Three.js camera shot. The page frame lives here, the scenes' content in stages.css.
    ========================================================================== */
-
-:root {
-  --sk27-veil: rgba(11, 12, 15, 0.9);
-}
-
-:root[data-theme='light'] {
-  --sk27-veil: rgba(242, 241, 238, 0.94);
-}
 
 .sk27.sk-app-shell {
   background: transparent;
@@ -37,41 +29,11 @@ html.sk27-pointer body {
   z-index: 0;
 }
 
-.sk27-vignette {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: radial-gradient(120% 90% at 50% 45%, transparent 58%, rgba(4, 5, 9, 0.5) 100%);
-}
-
 .sk27 .sk-main-frame {
   /* Every scene already leaves room for the top bar. */
   padding-top: 0;
   position: relative;
   z-index: 2;
-}
-
-/* A clear stretch between sections: the camera flies to the next chamber while this rises. */
-.sk27-window {
-  height: 78vh;
-  pointer-events: none;
-}
-
-/* Sections sit on a soft ink veil that fades in and out, so the chambers show between them. */
-.sk27 .sk-section,
-.sk27 .sk-section-alt {
-  position: relative;
-  border-bottom: 0;
-  padding-top: 150px;
-  padding-bottom: 150px;
-  background: linear-gradient(
-    to bottom,
-    transparent 0,
-    var(--sk27-veil) 170px,
-    var(--sk27-veil) calc(100% - 170px),
-    transparent 100%
-  );
 }
 
 .sk27-credit {
@@ -84,80 +46,6 @@ html.sk27-pointer body {
   text-transform: uppercase;
   color: var(--ink-subtle);
   background: var(--bg);
-}
-
-/* ---------------------------------------------------------------- hero (always on the dark sky) */
-
-.sk27 .sk27-hero,
-.sk27-window {
-  --bg: #0b0c0f;
-  --bg-alt: #0f1117;
-  --bg-card: #13151d;
-  --bg-elevated: #181b25;
-  --bg-invert: #f4f3ef;
-  --fg-invert: #0b0c0f;
-  --ink-strong: #f4f3ef;
-  --ink: #d4d6de;
-  --ink-muted: #a3a8b8;
-  --ink-subtle: #737a8c;
-  --line: rgba(255, 255, 255, 0.1);
-  --line-strong: rgba(255, 255, 255, 0.2);
-  --sk-indigo: #6366f1;
-  --sk-cyan: #38bdf8;
-  --sk-emerald: #10b981;
-  --sk-amber: #f59e0b;
-  color: var(--ink);
-}
-
-.sk27 .sk27-hero {
-  background: transparent;
-  border-bottom: 0;
-}
-
-.sk27 .sk27-hero-stage {
-  background: transparent;
-}
-
-/* Soft ink pool behind the copy under the name (never over the 3D name itself). */
-.sk27-hero-copy {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  pointer-events: none;
-}
-.sk27-hero-copy > * {
-  pointer-events: auto;
-}
-.sk27-hero-copy::before {
-  content: '';
-  position: absolute;
-  inset: -30px -150px -36px;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(closest-side, rgba(7, 9, 20, 0.66), rgba(7, 9, 20, 0.3) 62%, transparent 100%);
-}
-
-.sk27 .sk27-hero-name {
-  font-size: clamp(52px, 7.2vw, 116px);
-  line-height: 1.02;
-  margin: 2px 0 12px;
-}
-
-/* With WebGL the name is drawn inside the scene (between layers); the heading keeps its place and stays readable to assistive tech. */
-.sk27-gl .sk27-hero-name {
-  color: transparent;
-  text-shadow: none;
-}
-
-.sk27 .sk-marquee {
-  background: color-mix(in srgb, var(--bg-card) 78%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-.sk27-orbit-hud {
-  bottom: 28px;
 }
 
 /* ---------------------------------------------------------------- pop-out portrait (Nano Banana 3 split of your photo) */
@@ -242,36 +130,10 @@ html.sk27-pointer body {
   }
 }
 
-/* ---------------------------------------------------------------- fallbacks & responsive */
+/* ---------------------------------------------------------------- fallbacks */
 
-.sk27-nogl .sk27-canvas,
-.sk27-nogl .sk27-vignette {
+.sk27-nogl .sk27-canvas {
   display: none;
-}
-
-.sk27-nogl .sk27-window {
-  height: 0;
-}
-
-.sk27-nogl .sk27 .sk-section,
-.sk27-nogl.sk27 .sk-section {
-  background: var(--bg);
-}
-
-@media (max-width: 767px) {
-  .sk27-window {
-    height: 58vh;
-  }
-
-  .sk27 .sk-section,
-  .sk27 .sk-section-alt {
-    padding-top: 110px;
-    padding-bottom: 110px;
-  }
-
-  .sk27 .sk27-hero-name {
-    font-size: clamp(44px, 13vw, 64px);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

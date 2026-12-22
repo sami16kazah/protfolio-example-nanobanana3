@@ -4,7 +4,7 @@ import { SectionHeader } from '../../components/SectionHeader';
 import { PORTFOLIO_COPY, getLocalizedList, getLocalizedText, resolveAssetUrl, type Locale, type ProjectData } from '../../data/portfolioData';
 import { LABELS } from '../i18n';
 import { ALL_PROJECTS, SPOTLIGHT, brandOf, posterFor, videoPoster } from '../projects';
-import { clamp01, flow, mix, seg, smooth, type Pose, type StageCtx } from '../stage/director';
+import { clamp01, enter, leave, seg, smooth, type Pose } from '../stage/director';
 import { Layer, Stage, useStageProgress } from '../stage/Stage';
 
 /** Spotlight track, then the full list (everything from the dashboard). */
@@ -28,16 +28,6 @@ export function progressForProject(k: number): number {
 }
 
 const switchOut = (p: number) => smooth(seg(p, SWITCH[0], SWITCH[1]));
-
-function panelPose(p: number, c: StageCtx, k: number, speed: number, extra: (rel: number) => Pose = () => ({})): Pose {
-  const rel = k - trackAt(p);
-  const dir = c.rtl ? -1 : 1;
-  const enter = 1 - smooth(seg(p, 0.02, 0.17));
-  const away = switchOut(p);
-  const x = rel * 100 * speed * dir + enter * c.dirIn * 50 * speed;
-  const o = (1 - smooth(seg(Math.abs(rel), 0.55, 1))) * (1 - enter) * (1 - away);
-  return { x, z: enter * -400 - away * 600, o, ...extra(rel) };
-}
 
 function NetworkGraphic() {
   const nodes = [[60, 70], [170, 40], [280, 90], [380, 50], [110, 170], [230, 190], [340, 170], [420, 140], [70, 250], [200, 270], [320, 260], [430, 240]];
@@ -114,6 +104,7 @@ function Links({ project, locale, compact }: { project: ProjectData; locale: Loc
   );
 }
 
+/** The night studio: every spotlight project plays on the wall display itself. */
 export const ProjectsStage: React.FC<{ locale: Locale; onSelect: (k: number) => void; onShowAll: () => void }> = ({ locale, onSelect, onShowAll }) => {
   const copy = PORTFOLIO_COPY[locale];
   const l = LABELS[locale];
@@ -122,77 +113,72 @@ export const ProjectsStage: React.FC<{ locale: Locale; onSelect: (k: number) => 
   const active = p < SWITCH[1] ? Math.round(T) : -1;
   const cols = ALL_PROJECTS.length <= 9 ? 3 : 4;
   const rows = Math.ceil(ALL_PROJECTS.length / cols);
+  const power = smooth(seg(p, 0.03, 0.1)) * (1 - switchOut(p));
 
   return (
     <Stage
       id="projects"
       index={3}
-      length={6.4}
-      className="sk27-pj"
-      truck={(hold, c) => (c.rtl ? -1 : 1) * (N < 2 ? 0 : trackAt(0.16 + hold * 0.68) / (N - 1))}
+      picture={3}
+      length={6.2}
+      drift={0.05}
+      className="pj"
+      raw={
+        <div className="pj-wall" style={{ opacity: power, visibility: power < 0.01 ? 'hidden' : undefined }}>
+          <div className="pj-reel" style={{ transform: `translateX(${(-T * 100).toFixed(2)}%)` }}>
+            {SPOTLIGHT.map((proj, k) => (
+              <div key={proj._id} className="pj-slide" style={{ '--brand': brandOf(proj), left: `${k * 100}%` } as React.CSSProperties}>
+                <Media project={proj} active={active === k} locale={locale} />
+              </div>
+            ))}
+          </div>
+          <span className="pj-glass" aria-hidden="true" />
+        </div>
+      }
     >
-      <Layer depth={0.6} className="pj-head" pose={(q, c) => flow(q, 0, 0.15, 0.25, 0.33, { x: c.dirIn * 40, z: -500, o: 0 }, {}, { y: -14, z: -300, o: 0 })}>
-        <SectionHeader code={copy.sections.projects.code} label={copy.sections.projects.label} meta={copy.sections.projects.meta} />
-        <h2 className="sk-display-h2">
-          {copy.projects.heading} <span className="sk-brand-highlight">{copy.projects.headingAccent}</span>
-        </h2>
+      <Layer depth={0.5} className="pj-head" pose={(q) => leave(q, SWITCH[0] - 0.02, 0.06, enter(q, 0, 0.14, { y: -4 }), { y: -4 })}>
+        <SectionHeader code={copy.sections.projects.code} label={copy.sections.projects.label} meta="" />
       </Layer>
 
       {SPOTLIGHT.map((proj, k) => {
         const title = getLocalizedText(proj, 'title', locale);
         const subtitle = getLocalizedText(proj, 'subtitle', locale);
-        const desc = getLocalizedList(proj, 'description', locale)[0];
         const highlights = getLocalizedList(proj, 'highlights', locale).slice(0, 3);
         const brand = { '--brand': brandOf(proj) } as React.CSSProperties;
+        const at = (q: number, depth: number): Pose => {
+          const rel = k - trackAt(q);
+          return { x: rel * 34 * depth, o: (1 - smooth(seg(Math.abs(rel), 0.22, 0.5))) * smooth(seg(q, 0.05, 0.14)) * (1 - switchOut(q)) };
+        };
         return (
           <React.Fragment key={proj._id}>
-            <Layer depth={0.3} className="pj-num" style={brand} pose={(q, c) => panelPose(q, c, k, 0.45)}>
-              {String(k + 1).padStart(2, '0')}
-            </Layer>
-            <Layer depth={0.8} className="pj-media" style={brand} pose={(q, c) => panelPose(q, c, k, 0.82, (rel) => ({ ry: rel * -32 * (c.rtl ? -1 : 1), z: -60 - Math.abs(rel) * 260 }))}>
-              <div className="pj-media-frame">
-                <Media project={proj} active={active === k} locale={locale} />
-              </div>
-            </Layer>
-            <Layer depth={1} className="pj-text" style={brand} pose={(q, c) => panelPose(q, c, k, 1)}>
+            <Layer depth={1} className="pj-title" style={brand} pose={(q) => at(q, 1)}>
               <span className="sk-micro-label">
                 {String(k + 1).padStart(2, '0')} / {String(N).padStart(2, '0')} · {proj.date}
               </span>
-              <h3 className="pj-title">
+              <h2>
                 {proj.logoUrl && <img src={resolveAssetUrl(proj.logoUrl)} alt="" />}
                 {title}
-              </h3>
-              {subtitle && <p className="pj-sub">{subtitle}</p>}
-              {desc && <p className="sk-lead pj-desc">{desc}</p>}
-              {proj.tags?.length ? (
-                <div className="sk-tag-row">
-                  {proj.tags.map((t) => (
-                    <span key={t} className="sk-tech-chip">
-                      {t}
-                    </span>
+              </h2>
+              {subtitle && <p>{subtitle}</p>}
+            </Layer>
+            <Layer depth={1.2} className="pj-side" style={brand} pose={(q) => at(q, 1.5)}>
+              {highlights.length > 0 && (
+                <ul>
+                  {highlights.map((h) => (
+                    <li key={h}>{h}</li>
                   ))}
-                </div>
-              ) : null}
+                </ul>
+              )}
+              {proj.tags?.length ? <div className="pj-tags">{proj.tags.join('  ·  ')}</div> : null}
               <div className="pj-actions">
                 <Links project={proj} locale={locale} />
               </div>
             </Layer>
-            {/* Highlights sit in one aligned row under the media, all the same size and depth. */}
-            {highlights.map((h, j) => (
-              <Layer key={h} depth={1.25} className={`pj-chip pj-chip-${j}`} style={brand} pose={(q, c) => panelPose(q, c, k, 1.15, () => ({ z: 90 }))}>
-                <span className="pj-chip-dot" />
-                <span>{h}</span>
-              </Layer>
-            ))}
           </React.Fragment>
         );
       })}
 
-      <Layer
-        depth={0.4}
-        className="pj-index"
-        pose={(q, c) => flow(q, 0.08, 0.2, SWITCH[0], SWITCH[1], { y: 14, o: 0, x: c.dirIn * 10 }, {}, { y: 14, o: 0 })}
-      >
+      <Layer depth={0.4} className="pj-index" pose={(q) => leave(q, SWITCH[0], 0.06, enter(q, 0.06, 0.1, { y: 8 }), { y: 8 })}>
         {SPOTLIGHT.map((proj, k) => (
           <button
             key={proj._id}
@@ -219,7 +205,7 @@ export const ProjectsStage: React.FC<{ locale: Locale; onSelect: (k: number) => 
       <Layer
         depth={0.6}
         className="pj-all-head"
-        pose={(q, c) => flow(q, GRID_AT - 0.02, GRID_AT + 0.08, 0.86, 0.97, { z: -500, y: -6, o: 0 }, {}, { x: c.dirOut * 40, z: 120, o: 0 })}
+        pose={(q) => leave(q, 0.82, 0.05, enter(q, GRID_AT - 0.01, 0.08, { y: -6 }), { y: -4 })}
       >
         <span className="sk-micro-label">
           {copy.sections.projects.code} / {copy.sections.projects.label}
@@ -240,10 +226,11 @@ export const ProjectsStage: React.FC<{ locale: Locale; onSelect: (k: number) => 
             className="pj-card"
             style={{ '--col': col, '--row': row, '--cols': cols, '--rows': rows, '--i': i, '--n': ALL_PROJECTS.length, '--brand': brandOf(proj) } as React.CSSProperties}
             pose={(q, c) => {
+              // Hung on the wall row by row; before the dive they part to the sides and free the display.
               const t0 = GRID_AT + (c.mobile ? i * 0.012 : row * 0.03 + col * 0.012);
-              const rest: Pose = {};
-              const pose = flow(q, t0, t0 + 0.09, 1, 1, { z: -900, y: 8, rx: 18, o: 0 }, rest, rest);
-              return q > 0.86 ? mix(pose, { x: c.dirOut * 50, z: 150, o: 0 }, smooth(seg(q, 0.86 + col * 0.01, 0.97))) : pose;
+              const pose = enter(q, t0, 0.09, { z: 260, y: 10 });
+              const side = c.mobile ? (i % 2 ? 1 : -1) : col - (cols - 1) / 2 || (row % 2 ? 0.6 : -0.6);
+              return leave(q, 0.81 + Math.abs(side) * 0.006, 0.06, pose, { x: Math.sign(side) * 60, z: 200 });
             }}
           >
             <article className="pj-card-inner">

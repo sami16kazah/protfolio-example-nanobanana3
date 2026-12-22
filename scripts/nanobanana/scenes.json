@@ -8,92 +8,13 @@
     "magenta": "Render ONLY these elements, isolated on a perfectly flat, uniform, pure chroma-key magenta (#FF00FF) background. The background must be one single flat magenta colour edge to edge: no gradient, no vignette, no floor, no horizon, no sky, no shadows, no reflections and no glow on the background. Do not use any magenta or pink on the elements themselves and avoid colour spill. Crisp, clean silhouettes, generous empty magenta space between elements.",
     "black": "Render ONLY these luminous elements on a perfectly pure black (#000000) background, so the image can be composited with additive (screen) blending. Everything that is not glowing must be pure black. No ground, no sky, no frame."
   },
-  "layerPreamble": "The attached reference image is the background plate of this scene. Create a separate depth layer that will be composited in front of it in a layered 3D parallax website. Match the reference's lighting direction, colour palette, atmosphere, scale and level of detail exactly, as if the elements were cut out of the same photograph.",
   "chambers": [
     {
-      "id": "hero",
-      "fog": "#0a0d1c",
-      "accent": "#6366f1",
-      "layers": [
-        {
-          "id": "back",
-          "blend": "opaque",
-          "depth": 30,
-          "prompt": "A vast night sky seen from high above an endless sea of clouds. The clouds are lit softly from below by a cool cyan and indigo glow, as if a hidden city of data centres lies beneath them. The sky fades from ink black at the top to deep indigo near the horizon, with a few faint stars. Calm, enormous scale. Keep the centre of the frame quiet and open as negative space for large typography."
-        },
-        {
-          "id": "far",
-          "blend": "key",
-          "key": "magenta",
-          "depth": 22,
-          "drift": 0.25,
-          "prompt": "Distant floating modular data-centre platforms above the clouds: sleek matte-black monolithic server buildings stacked on hovering slabs of dark stone and steel, with thin rows of tiny cool-white and cyan status lights, connected by thin glowing cyan fibre-optic bridges, wrapped in light haze. Two clusters, one in the lower-left third and one in the lower-right third of the frame; the centre is empty.",
-          "exposure": 0.85
-        },
-        {
-          "id": "near",
-          "blend": "add",
-          "depth": 5,
-          "wave": 1,
-          "prompt": "Fine glowing data particles, tiny cyan and white points of light and a few thin streaks of light drifting across the corners and the bottom edge of the frame, with soft bokeh."
-        }
-      ],
-      "twin": true,
-      "relief": 0.9,
-      "build": "radial",
-      "twinkle": 1,
-      "atlas": {
-        "key": "magenta",
-        "prompt": "The nine objects, row by row: 1) a tall slim server rack tower; 2) a stack of three database cylinders with glowing rings; 3) a frosted-glass cube holding smaller glowing cubes, like a container; 4) a small cloud sculpted from frosted glass with light inside; 5) a closed padlock of glass and dark metal; 6) a load balancer: one glass sphere joined by light rods to three smaller spheres; 7) an upright thin glass window panel with abstract glowing code-like bars; 8) two precision connector plugs about to join; 9) a compact edge-node box with a small antenna."
-      }
-    },
-    {
-      "id": "experience",
-      "fog": "#0b1220",
-      "accent": "#38bdf8",
-      "layers": [
-        {
-          "id": "back",
-          "blend": "opaque",
-          "depth": 30,
-          "prompt": "The Frankfurt am Main skyline at blue hour seen from across the river Main: glass skyscrapers with lit windows reflected in calm water, thin mist over the river, deep indigo sky and cool cyan city light. Calm and precise. Keep the upper centre of the sky calm."
-        },
-        {
-          "id": "mid",
-          "blend": "key",
-          "key": "magenta",
-          "depth": 13,
-          "drift": 0.35,
-          "prompt": "Four levitating monolithic slabs of translucent frosted glass of different heights, like abstract data-centre server racks, each filled with fine vertical lines of cyan and white light and subtle internal refractions, hovering above nothing. Two on the left side and two on the right side of the frame; the centre stays empty."
-        },
-        {
-          "id": "near",
-          "blend": "add",
-          "depth": 5,
-          "wave": 1,
-          "prompt": "Flowing streams of tiny glowing data particles and thin curved light trails sweeping diagonally from the lower left to the upper right corner, soft cyan and warm amber, with gentle bokeh.",
-          "flow": 1
-        }
-      ],
-      "twin": true,
-      "relief": 0.8,
-      "build": "sweep",
-      "twinkle": 1
-    },
-    {
       "id": "architecture",
-      "fog": "#090d1a",
-      "accent": "#38bdf8",
-      "twin": true,
-      "relief": 0.9,
-      "build": "up",
-      "twinkle": 1,
       "layers": [
         {
           "id": "back",
           "blend": "opaque",
-          "depth": 30,
-          "exposure": 0.66,
           "prompt": "The inside of a vast cylindrical data-centre silo seen straight on: a curved wall of dark matte server racks with fine horizontal rings of cyan and indigo light stacked from floor to ceiling, thin haze and one soft shaft of cool light falling down the middle. Perfectly symmetric. The centre is open, dark and calm as negative space."
         }
       ],
@@ -117,105 +38,10 @@
       ]
     },
     {
-      "id": "projects",
-      "fog": "#0b0d1a",
-      "accent": "#6366f1",
-      "layers": [
-        {
-          "id": "back",
-          "blend": "opaque",
-          "depth": 30,
-          "prompt": "A vast dark engineering atrium rendered as a premium 3D visualisation: deep ink-blue space with a faint isometric grid on the floor fading into fog, and large floating architectural wireframe structures glowing softly in indigo and cyan lines, like a software system blueprint come to life. Symmetric one-point perspective with a calm, open centre."
-        },
-        {
-          "id": "mid",
-          "blend": "key",
-          "key": "magenta",
-          "depth": 13,
-          "drift": 0.35,
-          "prompt": "Three floating frosted-glass interface panels of different sizes, tilted in space, showing abstract minimal app dashboards: soft glowing charts, tables, cards and a map with delivery routes, all as simple shapes with no readable text or numbers. Lit with cool cyan and indigo rim light. One panel on the far left, two on the right; the centre stays empty."
-        },
-        {
-          "id": "near",
-          "blend": "add",
-          "depth": 5,
-          "wave": 1,
-          "prompt": "Thin glowing connection lines and small light nodes drifting near the corners of the frame, cyan and indigo, with soft bokeh.",
-          "flow": 1
-        }
-      ],
-      "twin": true,
-      "relief": 1.0,
-      "build": "depth"
-    },
-    {
-      "id": "skills",
-      "fog": "#07131a",
-      "accent": "#10b981",
-      "layers": [
-        {
-          "id": "back",
-          "blend": "opaque",
-          "depth": 30,
-          "prompt": "A macro photograph of a vast motherboard landscape at night, like an aerial view of a futuristic city: microchips as buildings and glowing circuit traces in cyan, indigo and a little emerald running toward a vanishing point in the centre, shallow depth of field, light haze."
-        },
-        {
-          "id": "near",
-          "blend": "add",
-          "depth": 5,
-          "wave": 1,
-          "prompt": "Fine glowing particles and tiny sharp light shards suspended in the air, teal, violet and pale gold, denser at the edges of the frame, a few with soft bokeh."
-        }
-      ],
-      "twin": true,
-      "relief": 1.1,
-      "build": "radial",
-      "atlas": {
-        "key": "magenta",
-        "prompt": "The nine objects, row by row, all electronics hardware: 1) a large square processor with a metal lid and fine gold pins; 2) a memory module stick; 3) a compact solid-state drive board; 4) a finned aluminium heat sink; 5) a small system-on-chip; 6) a group of three tall capacitors; 7) a graphics chip on a small green-free dark board; 8) a multi-pin board connector; 9) a round coil inductor on a tiny board."
-      }
-    },
-    {
-      "id": "books",
-      "fog": "#0d0b16",
-      "accent": "#f0c27a",
-      "layers": [
-        {
-          "id": "back",
-          "blend": "opaque",
-          "depth": 30,
-          "prompt": "A traditional Damascene courtyard house at night: a tall arched iwan, ablaq stonework in alternating black and cream stripes, a marble fountain with a jasmine tree and a bitter-orange tree, carved wooden geometric lattice windows glowing warm amber from inside, a starry deep indigo sky above the open courtyard. Serene, timeless."
-        },
-        {
-          "id": "mid",
-          "blend": "key",
-          "key": "green",
-          "depth": 13,
-          "drift": 0.4,
-          "prompt": "Floating cream manuscript pages and one large open hand-bound book decorated with abstract gold geometric ornament and illuminated borders, no readable writing, drifting gracefully, lit by warm candlelight. Arranged on the left and right sides of the frame; the centre stays empty."
-        },
-        {
-          "id": "near",
-          "blend": "key",
-          "key": "green",
-          "depth": 5,
-          "drift": 0.25,
-          "prompt": "Three ornate pierced brass lanterns with intricate geometric cut-out patterns, glowing warmly from within, hanging on thin chains from the top edge of the frame at different heights near the left and right edges, plus a few small white jasmine blossoms drifting in the air."
-        }
-      ],
-      "twin": true,
-      "relief": 0.9,
-      "build": "sweep"
-    },
-    {
       "id": "credentials",
-      "fog": "#0c1424",
-      "accent": "#38bdf8",
       "fromPhoto": "pier",
       "layers": [],
-      "twin": true,
-      "relief": 0.6,
-      "build": "sweep",
+      "relief": true,
       "outpaint": {
         "window": [
           0.16,
@@ -225,38 +51,6 @@
         "prompt": "The right part of this image is a real photograph of a park pond on a clear winter afternoon; the flat grey area on the left is empty. Fill only the grey area by extending the photograph seamlessly to the left as one continuous wide-angle picture: the same paved embankment in the foreground, the same still water with reflections, more bare trees and low brick buildings on the far bank, the same deep blue sky and warm low sunlight. Keep the existing photographic part completely unchanged. Photorealistic, same sharpness and grain. No people, no text.",
         "frameAt": 0.7
       }
-    },
-    {
-      "id": "contact",
-      "fog": "#0a1020",
-      "accent": "#818cf8",
-      "layers": [
-        {
-          "id": "back",
-          "blend": "opaque",
-          "depth": 30,
-          "prompt": "A satellite ground station at first light on a dark mountain ridge high above a sea of clouds: in the distance a row of white parabolic antennas, thin vertical beams of cyan light rising from them into a deep indigo sky with faint stars and one satellite trail, a narrow pale band of dawn on the horizon. Calm, enormous scale. Keep the upper left and the centre quiet."
-        },
-        {
-          "id": "mid",
-          "blend": "key",
-          "key": "magenta",
-          "depth": 14,
-          "drift": 0.2,
-          "prompt": "One large white parabolic radio dish antenna on a steel lattice mount, seen slightly from below and pointing to the upper left, standing in the right third of the frame with its base cropped by the bottom edge, lit by cool cyan rim light and a hint of dawn. Everything else is empty."
-        },
-        {
-          "id": "near",
-          "blend": "add",
-          "depth": 5,
-          "wave": 0.6,
-          "flow": 1,
-          "prompt": "Thin concentric arcs of cyan and indigo light, like radio wavefronts, expanding from the lower right corner toward the upper left and fading out, with tiny travelling points of light along them."
-        }
-      ],
-      "twin": true,
-      "relief": 0.8,
-      "build": "radial"
     }
   ],
   "photoPrompts": {
@@ -289,9 +83,7 @@
       "title": "Project Milestone"
     }
   ],
-  "twinPrompt": "Redraw this exact image as a precise technical blueprint of the same scene. Identical framing, camera, perspective, scale and position of every object, so both images overlay perfectly edge on edge. Thin, crisp luminous line work in cyan (#38bdf8) and indigo (#6366f1) with a few emerald (#10b981) accents on a flat near-black ink background (#0a0d18). Outlines, structural wireframe, hidden edges as finer dashed lines, faint construction grid. No fills, no shading, no photographic texture, no glow haze. Absolutely no text, no letters, no numbers, no dimensions, no title block, no border, no people.",
   "reliefPrompt": "Produce the depth map of this exact image. Pure greyscale: the nearest surfaces are white, the farthest (sky, horizon) are black, with smooth continuous gradients for distance. Identical framing and position of every object so it overlays the original perfectly. Clean object silhouettes, no surface texture, no lighting, no shadows, no noise, no text, no colour.",
-  "atlasPreamble": "A sprite sheet for a layered 3D website. Exactly nine separate objects arranged in a strict 3 by 3 grid, one object centred in each equal cell, similar size, with wide empty background between them. Objects never touch, overlap or cross into another cell. Match the palette, lighting and material quality of the attached reference scene. Premium photoreal CGI product renders, three-quarter view, cool cyan and white rim light, dark metal and frosted glass. Do not use pink, purple or violet on the objects.",
   "slabPreamble": "One single thin square platform slab for an exploded isometric architecture diagram, rendered as a premium photoreal CGI product render. Exact isometric projection from above (no perspective), one corner of the square pointing straight at the viewer, the slab centred and spanning 88 percent of the frame width. Dark anodised metal and frosted glass, cool cyan and white light with small emerald accents, no pink, purple or violet.",
   "slabMatch": "The attached reference shows another slab of the same set: use exactly the same camera angle, slab size, slab thickness, slab outline, position in the frame and material quality."
 }

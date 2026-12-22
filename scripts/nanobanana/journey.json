@@ -1,0 +1,150 @@
+{
+  "model": "gemini-nano-banana-3",
+  "imageSize": "1K",
+  "aspectRatio": "16:9",
+  "style": "Photographic realism, shot on a medium-format camera with cinematic natural light, precise architecture and materials, rich fine detail, natural colour. Absolutely no text, letters, numbers, logos, watermarks or user interfaces. No people. No neon cyan glow, no holograms, no sci-fi clichés, no lens dirt.",
+  "keep": "The canvas already contains one finished picture on a flat grey background. Keep that picture exactly where it is: same position, same size, same content, same colours, not cropped, not moved, not enlarged. Replace ALL of the grey with the scene described here, so that the finished picture becomes a natural part of it. Fill the complete 16:9 frame edge to edge.",
+  "reliefPrompt": "Convert this image into its depth map. Pure greyscale: white is closest to the camera, black is farthest away, smooth continuous greys in between. Keep the exact same framing, composition and object outlines, aligned pixel for pixel with the input. Flat depth values only: no textures, no lighting, no shadows, no text.",
+  "frontPreamble": "Create one foreground layer for a parallax scene: only the objects described, sharply cut out and photographed in the same light and colours as the reference image, but do NOT repeat the reference image itself.",
+  "keys": {
+    "green": "The complete background must be one perfectly flat, uniform chroma green (#00ff00), with no gradient, no shadow, no texture and no reflection on it. Nothing in the objects may be green.",
+    "magenta": "The complete background must be one perfectly flat, uniform chroma magenta (#ff00ff), with no gradient, no shadow, no texture and no reflection on it. Nothing in the objects may be pink, purple or magenta.",
+    "black": "The complete background must be perfectly flat pure black (#000000)."
+  },
+  "scenes": [
+    {
+      "id": "orbit",
+      "tone": "dark",
+      "accent": "#818cf8",
+      "portal": {
+        "x": 0.6,
+        "y": 0.63,
+        "w": 0.16,
+        "soft": 1
+      },
+      "prompt": "The scene is the Earth from low orbit just before sunrise. The upper 45 percent of the frame is deep, almost black indigo space with a few tiny stars. The curved horizon of the planet crosses the whole frame as one smooth arc, highest in the centre at about 45 percent from the top and falling gently to both sides, with a razor-thin luminous blue atmosphere line. At the far right end of the horizon the sun is about to rise: a small, intense warm gold flare that lights the atmosphere line orange near it. Below the horizon lies Europe at night: dark blue-black land and sea, fine golden webs of city lights, thin moonlit cloud streaks. The finished picture on the canvas is a glowing city seen through a gap in the clouds: melt its borders softly into surrounding cloud banks that catch its warm peach light, so there is no visible rectangle. The left half of the planet stays dark and calm.",
+      "fronts": [
+        {
+          "id": "satellite",
+          "key": "green",
+          "aspect": "1:1",
+          "prompt": "One modern communications satellite seen three-quarter from the front, complete and centred with generous margin: compact body wrapped in crinkled gold and silver foil, two long dark-blue solar wings with fine cell grids, one small white dish. Hard warm sunlight from the right, deep cool shadow on the left."
+        }
+      ],
+      "draftPortal": {
+        "x": 0.7,
+        "y": 0.75,
+        "w": 0.2
+      },
+      "retouch": "Edit this photograph of the Earth at night. Remove the bright glowing cloud patch with the building and the towers completely. In its place continue the natural night view of the planet: the Adriatic Sea, Italy and the Balkans as dark blue-black land and water with fine golden webs of city lights and a few thin, dark, moonlit cloud streaks, matching the surrounding lights, scale, colours and grain. Change nothing else: same framing, same horizon arc, same sunrise flare, same stars, same coastlines. No text."
+    },
+    {
+      "id": "city",
+      "tone": "light",
+      "accent": "#4f46e5",
+      "portal": {
+        "x": 0.75,
+        "y": 0.53,
+        "w": 0.25
+      },
+      "prompt": "The scene is Frankfurt am Main at sunrise, photographed from a helicopter level with the tops of the towers. The city's slim glass bank towers rise out of a bright sea of low morning clouds; far below, a glimpse of the river Main reflects gold. The sky is very bright and airy: pale peach, cream, soft rose and light lavender. In the right part of the frame, close to the camera, stands the upper part of one modern tower with a dark bronze-and-glass facade. The finished picture on the canvas is the view through that tower's single huge panoramic window into its bright white interior: give it a slim dark bronze window frame directly around its edges, seen straight on. The left half of the frame is mostly luminous open sky and soft cloud, low in contrast and calm. Soft clouds run along the bottom edge.",
+      "fronts": [
+        {
+          "id": "clouds",
+          "key": "black",
+          "aspect": "16:9",
+          "prompt": "Soft, voluminous morning cloud banks along the bottom third and wisps at the left and right edges, lit warm peach and white from the right. The centre and the top are empty background."
+        }
+      ]
+    },
+    {
+      "id": "hall",
+      "tone": "light",
+      "accent": "#4f46e5",
+      "portal": {
+        "x": 0.5,
+        "y": 0.46,
+        "w": 0.24
+      },
+      "prompt": "The scene is a brilliant white data centre hall, photographed exactly on its centre axis in one-point perspective. Two long rows of tall, flush, matte-white server cabinets with fine perforated doors and tiny mint-green and blue status lights lead to the far end. A continuous luminous ceiling fills the hall with soft daylight; the pale polished floor reflects it. White, warm light grey and pale silver everywhere: a high-key, very bright, clean, calm image. The finished picture on the canvas is a wide glass opening in the far end wall through which a darker room can be seen: give it a slim brushed-aluminium frame directly around its edges, seen straight on.",
+      "fronts": [
+        {
+          "id": "racks",
+          "key": "magenta",
+          "aspect": "16:9",
+          "prompt": "Two open white server cabinet doors very close to the camera, one cut off by the left edge of the frame and one cut off by the right edge, each only about 12 percent of the frame wide, full height, softly out of focus, with neat white and pale-blue cable bundles and tiny green status lights. The whole centre is empty background."
+        }
+      ]
+    },
+    {
+      "id": "studio",
+      "tone": "dark",
+      "accent": "#a78bfa",
+      "portal": {
+        "x": 0.5,
+        "y": 0.41,
+        "w": 0.46
+      },
+      "prompt": "The scene is an elegant, private software studio at night, photographed straight on. The finished picture on the canvas is what a very large wall-mounted display shows: give it a very slim black bezel directly around its edges, flat on the back wall and perfectly frontal. The wall is deep aubergine and indigo with vertical acoustic wood slats; a soft violet light washes the wall around the display. Warm amber desk lamps glow at both sides. In the lower part a long walnut desk runs across the frame with a mechanical keyboard, a notebook, a small plant and a cup of tea; a shelf with a few objects at the far left, a tall window with city bokeh at the far right. Rich contrast between violet and amber.",
+      "fronts": [
+        {
+          "id": "desk",
+          "key": "green",
+          "aspect": "16:9",
+          "prompt": "Along the bottom edge only, taking up the lowest 22 percent of the frame: the near edge of a dark walnut desk, softly out of focus, with the dark back of an office chair's headrest at the right and a warm glowing amber desk lamp at the far left whose arm reaches up. Everything above is empty background."
+        }
+      ]
+    },
+    {
+      "id": "chip",
+      "tone": "dark",
+      "accent": "#34d399",
+      "portal": {
+        "x": 0.67,
+        "y": 0.47,
+        "w": 0.29,
+        "round": 0.05
+      },
+      "prompt": "The scene is an extreme macro photograph of a real printed circuit board, looking straight down onto it. Deep emerald-green solder mask, crisp gold traces and gold vias, tiny ceramic capacitors and resistors, black packages with silver pins. The finished picture on the canvas is seen through the rectangular glass window of the main processor: give it a slim polished gold frame with a fine ring of gold bond wires directly around its edges and a black ceramic chip body around that. Dozens of parallel gold traces run from the processor out to the left across the whole board, catching warm light. Shallow depth of field toward the corners. Dominant colours: emerald green and gold, with warm light coming out of the processor window. The left half is a calm field of traces.",
+      "fronts": [
+        {
+          "id": "parts",
+          "key": "magenta",
+          "aspect": "16:9",
+          "prompt": "Very close, large and softly out of focus electronic parts entering from the edges of the frame only: two tall aluminium capacitors at the lower left corner, a gold-pinned black connector at the upper right corner, a copper coil at the lower right corner. The whole centre is empty background.",
+          "clear": [
+            0,
+            0,
+            0.45,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "library",
+      "tone": "dark",
+      "accent": "#fbbf24",
+      "portal": {
+        "x": 0.33,
+        "y": 0.42,
+        "w": 0.32
+      },
+      "prompt": "The scene is a grand old library in warm evening light, photographed straight on. Floor-to-ceiling dark walnut shelves filled with leather and cloth-bound books in ochre, burgundy, forest green and navy, a brass rail with a rolling ladder, a gallery with a wrought-iron balustrade above. The finished picture on the canvas is the view through a wide window in the left part of the back wall: give it a slim dark wooden window frame directly around its edges, seen straight on, with cool daylight from it falling onto the floorboards. In the right part stands a long reading table with two green-shaded brass lamps and an empty polished tabletop. Dust floats in the light. Dominant colours: amber, walnut brown, deep red.",
+      "fronts": [
+        {
+          "id": "stacks",
+          "key": "green",
+          "aspect": "16:9",
+          "prompt": "Very close, large and softly out of focus: a leaning row of old leather-bound books in burgundy, ochre and navy cut off by the lower left corner, and a stack of three thick books with a brass reading glass cut off by the lower right corner. They take up at most the lowest 25 percent of the frame. Everything else is empty background."
+        }
+      ]
+    },
+    {
+      "id": "lake",
+      "tone": "dark",
+      "accent": "#38bdf8",
+      "from": "credentials"
+    }
+  ]
+}

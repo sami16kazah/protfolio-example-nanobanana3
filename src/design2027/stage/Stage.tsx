@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { PoseFn, StageCtx, StageDirector } from './director';
+import type { Anchor } from '../engine/Journey';
+import { FLIGHT_IN, FLIGHT_OUT, type PoseFn, type StageDirector } from './director';
 
 export const DirectorContext = createContext<StageDirector | null>(null);
 const StageIdContext = createContext<string>('');
@@ -7,41 +8,44 @@ const StageIdContext = createContext<string>('');
 interface StageProps {
   id: string;
   index: number;
-  /** Scroll length in viewport heights (the pinned view is one of them). */
+  /** Which picture of the journey this stage lives in. */
+  picture: number;
+  /** Bright pictures carry dark ink. */
+  tone?: 'dark' | 'light';
+  /** Scroll length in viewport heights. */
   length: number;
-  flightIn?: boolean;
-  flightOut?: boolean;
-  truck?: (hold: number, ctx: StageCtx) => number;
+  flightIn?: number;
+  flightOut?: number;
+  /** How far the camera keeps moving towards the next frame while the stage holds. */
+  drift?: number;
   className?: string;
-  /** Unpin on small screens (long forms). */
+  /** Let the content scroll normally on small screens (long forms). */
   unpinMobile?: boolean;
+  /** Elements placed by the engine in exact window coordinates (never scaled with the sheet). */
+  raw?: React.ReactNode;
   children: React.ReactNode;
 }
 
-/** A pinned scene: a tall scroll track with a sticky 3D viewport holding the layers. */
-export const Stage: React.FC<StageProps> = ({ id, index, length, flightIn = true, flightOut = true, truck, className = '', unpinMobile, children }) => {
+/** A tall scroll track whose content sheet stands in one picture of the journey. */
+export const Stage: React.FC<StageProps> = ({ id, index, picture, tone = 'dark', length, flightIn = FLIGHT_IN, flightOut = FLIGHT_OUT, drift = 0.06, className = '', unpinMobile, raw, children }) => {
   const director = useContext(DirectorContext);
   const ref = useRef<HTMLElement>(null);
-  const truckRef = useRef(truck);
-  truckRef.current = truck;
 
   useLayoutEffect(() => {
     if (!director || !ref.current) return;
-    return director.registerStage(id, ref.current, index, {
-      flightIn,
-      flightOut,
-      truck: truckRef.current ? (h, c) => truckRef.current!(h, c) : undefined,
-    });
-  }, [director, id, index, flightIn, flightOut]);
+    return director.registerStage(id, ref.current, index, { flightIn, flightOut, picture, drift });
+  }, [director, id, index, flightIn, flightOut, picture, drift]);
 
   return (
     <StageIdContext.Provider value={id}>
       <section
         id={id}
         ref={ref}
-        className={`sk27-stage ${unpinMobile ? 'is-unpin-mobile' : ''} ${className}`}
+        className={`sk27-stage is-${tone} ${unpinMobile ? 'is-unpin-mobile' : ''} ${className}`}
         style={{ '--len': length } as React.CSSProperties}
       >
+        <div className="sk27-stage-shade" aria-hidden="true" />
+        {raw && <div className="sk27-stage-raw">{raw}</div>}
         <div className="sk27-stage-view">{children}</div>
       </section>
     </StageIdContext.Provider>
@@ -95,3 +99,18 @@ export function useStageProgress(stageId: string, steps = 200): number {
 export function useDirector() {
   return useContext(DirectorContext);
 }
+
+export type AddAnchor = (anchor: Anchor) => () => void;
+export const AnchorContext = createContext<AddAnchor | null>(null);
+
+/** A label pinned to a point of a picture: it follows that point through every camera move. */
+export const Callout: React.FC<{ picture: number; x: number; y: number; className?: string; children: React.ReactNode }> = ({ picture, x, y, className = '', children }) => {
+  const add = useContext(AnchorContext);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => (add && ref.current ? add({ el: ref.current, scene: picture, x, y }) : undefined), [add, picture, x, y]);
+  return (
+    <div ref={ref} className={`sk27-callout ${className}`}>
+      {children}
+    </div>
+  );
+};

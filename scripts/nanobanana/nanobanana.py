@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
 """
-Nano Banana 3 generator for the multilayer portfolio.
+Nano Banana 3 images that are not part of the zoom chain: shelforia's isometric platforms, your own photos split
+into a person-free plate and a mask over the original pixels, and the lake photo extended to a wide scene, which
+is the innermost picture of the journey (see journey.py, run after this).
 
   python3 scripts/nanobanana/nanobanana.py all                       # generate missing images + process
-  python3 scripts/nanobanana/nanobanana.py generate --only hero      # one chamber (or hero/twin, comma-separated)
-  python3 scripts/nanobanana/nanobanana.py generate --only hero/twin --force
+  python3 scripts/nanobanana/nanobanana.py generate --only photo-pier/plate --force
   python3 scripts/nanobanana/nanobanana.py process                   # key, cut, encode, write the manifest (no API calls)
-
-Image kinds per chamber (scenes.json): depth layers, a blueprint "twin" of the plate, a depth map ("relief"),
-a 3 x 3 object sheet cut into single sprites ("atlas"), isometric platforms ("slabs"), and your own photos split
-into a person-free plate and a mask over the original pixels (optionally extended to a wide scene, "outpaint").
 
 Reads GEMINI_API_KEY from the environment or from app/.env.local (git-ignored). Raw output is cached in
 app/.nanobanana/raw, so re-processing never costs API calls. Requires Python 3.9+, Pillow, numpy.
@@ -25,7 +22,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 import numpy as np
@@ -36,7 +33,6 @@ SPEC = Path(__file__).resolve().parent / "scenes.json"
 RAW = APP / ".nanobanana" / "raw"
 OUT = APP / "public" / "assets" / "2027"
 API = "https://generativelanguage.googleapis.com/v1beta"
-SIZES = {"lg": 2048, "sm": 1280}
 
 
 # --------------------------------------------------------------------------- API
@@ -122,13 +118,6 @@ def generate_image(key: str, model: str, prompt: str, spec: dict, reference: Pat
         time.sleep(delay)
         delay = min(delay * 1.8, 90)
     raise RuntimeError("unreachable")
-
-
-def build_prompt(spec: dict, layer: dict) -> str:
-    if layer["blend"] == "opaque":
-        return f"{layer['prompt']}\n\n{spec['style']}"
-    key_kind = "black" if layer["blend"] == "add" else layer.get("key", "green")
-    return "\n\n".join([spec["layerPreamble"], f"Layer content: {layer['prompt']}", spec["keyInstructions"][key_kind], spec["style"]])
 
 
 def raw_path(chamber: dict, layer: dict) -> Path:
@@ -219,14 +208,9 @@ def build_jobs(spec: dict) -> list[dict]:
                 needs=[photo_raw(photo, "plate"), photo_raw(photo, "subject")],
                 before=lambda ch=ch, photo=photo: outpaint_canvas(ch, photo), after=lambda ch=ch, photo=photo: outpaint_compose(ch, photo))
         for layer in ch["layers"]:
-            add(f"{cid}/{layer['id']}", raw_path(ch, layer), build_prompt(spec, layer), None if layer["blend"] == "opaque" else back)
-        if ch.get("twin"):
-            add(f"{cid}/twin", RAW / f"{cid}-twin.png", spec["twinPrompt"], back)
+            add(f"{cid}/{layer['id']}", raw_path(ch, layer), f"{layer['prompt']}\n\n{spec['style']}")
         if ch.get("relief"):
             add(f"{cid}/relief", RAW / f"{cid}-relief.png", spec["reliefPrompt"], back)
-        if ch.get("atlas"):
-            kind = ch["atlas"].get("key", "magenta")
-            add(f"{cid}/atlas", RAW / f"{cid}-atlas.png", "\n\n".join([spec["atlasPreamble"], ch["atlas"]["prompt"], spec["keyInstructions"][kind]]), back, "1:1")
         slabs = ch.get("slabs", [])
         for i, slab in enumerate(slabs):
             first = RAW / f"{cid}-slab-{slabs[0]['id']}.png"
@@ -399,83 +383,6 @@ def cmd_process_photos(spec: dict, manifest: dict) -> None:
     manifest["photos"] = entries
 
 
-def save_sizes(img: Image.Image, stem: str, quality: int) -> dict:
-    files = {}
-    for size, width in SIZES.items():
-        name = f"{stem}-{size}.webp"
-        resized(img, width).save(OUT / name, "WEBP", quality=quality, method=6)
-        files[size] = name
-    return files
-
-
-def process_layer(cid: str, layer: dict, src: Path) -> dict:
-    img = Image.open(src)
-    if layer["blend"] == "key":
-        img = img if img.mode == "RGBA" else chroma_key(img, layer.get("key", "green"))
-    else:
-        img = img.convert("RGB")
-    files = save_sizes(img, f"{cid}-{layer['id']}", 80 if layer["blend"] == "opaque" else 84)
-    extra = {k: layer[k] for k in ("overscan", "exposure", "flow") if k in layer}
-    return {"id": layer["id"], "blend": layer["blend"], "depth": layer["depth"], "drift": layer.get("drift", 0),
-            "wave": layer.get("wave", 0), "aspect": round(img.width / img.height, 4), **extra, "files": files}
-
-
-def process_twin(cid: str) -> dict:
-    return save_sizes(Image.open(RAW / f"{cid}-twin.png").convert("RGB"), f"{cid}-twin", 78)
-
-
-def process_relief(cid: str) -> str:
-    """Depth map: small, normalised and softened, because the shader only needs smooth relief."""
-    d = np.asarray(Image.open(RAW / f"{cid}-relief.png").convert("L").resize((640, 360), Image.LANCZOS)).astype(np.float32)
-    lo, hi = np.percentile(d, 1), np.percentile(d, 99)
-    out = Image.fromarray((np.clip((d - lo) / max(hi - lo, 1), 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.2))
-    name = f"{cid}-relief.webp"
-    out.save(OUT / name, "WEBP", quality=88, method=6)
-    return name
-
-
-def components(alpha: np.ndarray, step: int = 6) -> list[tuple[int, int, int, int]]:
-    """Bounding boxes of separate objects (flood fill on a reduced mask, small gaps closed)."""
-    h, w = alpha.shape[0] // step, alpha.shape[1] // step
-    small = _dilate((alpha[: h * step, : w * step].reshape(h, step, w, step).max((1, 3)) > 40).astype(np.float32), 1) > 0
-    seen = np.zeros_like(small)
-    boxes = []
-    for y0, x0 in zip(*np.nonzero(small)):
-        if seen[y0, x0]:
-            continue
-        stack, ys, xs = [(y0, x0)], [], []
-        seen[y0, x0] = True
-        while stack:
-            y, x = stack.pop()
-            ys.append(y); xs.append(x)
-            for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
-                if 0 <= ny < h and 0 <= nx < w and small[ny, nx] and not seen[ny, nx]:
-                    seen[ny, nx] = True
-                    stack.append((ny, nx))
-        if len(ys) > 40:
-            boxes.append((min(xs) * step, min(ys) * step, (max(xs) + 1) * step, (max(ys) + 1) * step))
-    return boxes
-
-
-def process_atlas(cid: str, kind: str) -> list[dict]:
-    """Cut the 3 x 3 sheet into single objects, in reading order."""
-    img = chroma_key(Image.open(RAW / f"{cid}-atlas.png"), kind)
-    cell = img.width / 3
-    cells: dict[int, list] = {}
-    for box in components(np.asarray(img.getchannel("A"))):
-        cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-        cells.setdefault(int(cy // cell) * 3 + int(cx // cell), []).append(box)
-    sprites = []
-    for idx in sorted(cells):
-        bs = cells[idx]
-        box = (max(0, min(b[0] for b in bs) - 6), max(0, min(b[1] for b in bs) - 6), min(img.width, max(b[2] for b in bs) + 6), min(img.height, max(b[3] for b in bs) + 6))
-        cut = img.crop(box)
-        name = f"{cid}-obj-{idx + 1}.webp"
-        cut.save(OUT / name, "WEBP", quality=86, method=6)
-        sprites.append({"id": idx + 1, "file": name, "aspect": round(cut.width / cut.height, 4)})
-    return sprites
-
-
 def process_slab(cid: str, slab_id: str) -> dict:
     img = chroma_key(Image.open(RAW / f"{cid}-slab-{slab_id}.png"), "magenta")
     cut = img.crop(img.getchannel("A").point(lambda v: 255 if v > 60 else 0).getbbox())
@@ -486,44 +393,17 @@ def process_slab(cid: str, slab_id: str) -> dict:
 
 def cmd_process(spec: dict) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    manifest = {"model": spec["model"], "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S"), "chambers": []}
-    with ProcessPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) // 2)) as pool:
-        plans = []
-        for ch in spec["chambers"]:
-            cid = ch["id"]
-            layers = list(ch["layers"])
-            if ch.get("outpaint"):
-                # You (original pixels) stand on the embankment, just in front of the wide plate.
-                layers = [{"id": "back", "blend": "opaque", "depth": 30, "overscan": 1.22}, {"id": "subject", "blend": "key", "depth": 26, "overscan": 1.22, "exposure": 0.92}]
-            have = lambda name: (RAW / f"{cid}-{name}.png").exists()
-            missing = [n for n in [*(l["id"] for l in layers), *(["twin"] if ch.get("twin") else []), *(["relief"] if ch.get("relief") else []), *(["atlas"] if ch.get("atlas") else []), *(f"slab-{x['id']}" for x in ch.get("slabs", []))] if not have(n)]
-            if missing:
-                print(f"  · {cid}: not generated yet: {', '.join(missing)}")
-            plans.append((ch, {
-                "layers": [pool.submit(process_layer, cid, l, RAW / f"{cid}-{l['id']}.png") for l in layers if have(l["id"])],
-                "twin": pool.submit(process_twin, cid) if ch.get("twin") and have("twin") else None,
-                "relief": pool.submit(process_relief, cid) if ch.get("relief") and have("relief") else None,
-                "objects": pool.submit(process_atlas, cid, ch["atlas"].get("key", "magenta")) if ch.get("atlas") and have("atlas") else None,
-                "slabs": [pool.submit(process_slab, cid, x["id"]) for x in ch.get("slabs", []) if have(f"slab-{x['id']}")],
-            }))
-        cmd_process_photos(spec, manifest)
-        for ch, f in plans:
-            entry = {"id": ch["id"], "fog": ch["fog"], "accent": ch["accent"], "layers": [x.result() for x in f["layers"]]}
-            if f["twin"]:
-                entry["twin"] = {"files": f["twin"].result(), "build": ch.get("build", "radial")}
-            if f["relief"]:
-                entry["relief"] = {"file": f["relief"].result(), "strength": ch["relief"]}
-            if f["objects"]:
-                entry["objects"] = f["objects"].result()
-            if f["slabs"]:
-                entry["slabs"] = [x.result() for x in f["slabs"]]
-            if ch.get("twinkle"):
-                entry["twinkle"] = ch["twinkle"]
-            manifest["chambers"].append(entry)
-            print(f"  ✓ {ch['id']}: {', '.join(k for k in entry if k not in ('id', 'fog', 'accent'))}")
-    text = json.dumps(manifest, indent=2)
-    (OUT / "manifest.json").write_text(text)
-    for old in OUT.rglob("*.webp"):
+    manifest: dict = {"slabs": []}
+    for ch in spec["chambers"]:
+        for slab in ch.get("slabs", []):
+            if (RAW / f"{ch['id']}-slab-{slab['id']}.png").exists():
+                manifest["slabs"].append(process_slab(ch["id"], slab["id"]))
+            else:
+                print(f"  · platform {slab['id']}: not generated yet")
+    cmd_process_photos(spec, manifest)
+    text = json.dumps(manifest, indent=2, ensure_ascii=False)
+    (OUT / "manifest.json").write_text(text + "\n")
+    for old in [*OUT.glob("*.webp"), *(OUT / "photos").glob("*.webp")]:  # never the journey's own folder
         if f'"{old.relative_to(OUT).as_posix()}"' not in text:
             old.unlink()
             print(f"  · removed unused {old.name}")
@@ -533,7 +413,7 @@ def cmd_process(spec: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["generate", "process", "all"])
-    parser.add_argument("--only", help="comma-separated chamber or chamber/image, e.g. hero,contact/mid,photo-pier/plate")
+    parser.add_argument("--only", help="comma-separated group or group/image, e.g. architecture,credentials/wide,photo-pier/plate")
     parser.add_argument("--force", action="store_true", help="with --only: regenerate even if a cached raw image exists")
     parser.add_argument("--model", help="override the model id (default from scenes.json)")
     parser.add_argument("--workers", type=int, default=5, help="images generated in parallel")

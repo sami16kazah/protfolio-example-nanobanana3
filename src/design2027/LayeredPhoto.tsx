@@ -58,6 +58,5 @@ export const LayeredCard: React.FC<{ layers?: PhotoLayers; assetBase: string; fa
     ) : (
       <img className="sk27-lcard-flat" src={fallbackSrc} alt={title} loading="lazy" />
     )}
-    <figcaption>{title}</figcaption>
   </figure>
 );

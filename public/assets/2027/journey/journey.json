@@ -1,0 +1,262 @@
+{
+ "scenes": [
+  {
+   "id": "orbit",
+   "tone": "dark",
+   "accent": "#818cf8",
+   "files": {
+    "xs": "journey/orbit-xs.webp",
+    "sm": "journey/orbit-sm.webp",
+    "lg": "journey/orbit-lg.webp"
+   },
+   "depth0": 0.624,
+   "fronts": [
+    {
+     "id": "satellite",
+     "file": "journey/orbit-satellite.webp",
+     "aspect": 1.6877,
+     "kind": "object"
+    }
+   ],
+   "relief": "journey/orbit-relief.webp",
+   "portal": {
+    "x": 0.6,
+    "y": 0.63,
+    "w": 0.16,
+    "soft": 1
+   },
+   "limb": 0.4278395839757658,
+   "sun": {
+    "x": 0.8895,
+    "y": 0.5052
+   },
+   "matte": "journey/orbit-matte.webp"
+  },
+  {
+   "id": "city",
+   "tone": "light",
+   "accent": "#4f46e5",
+   "files": {
+    "xs": "journey/city-xs.webp",
+    "sm": "journey/city-sm.webp",
+    "lg": "journey/city-lg.webp"
+   },
+   "depth0": 0.969,
+   "fronts": [
+    {
+     "id": "clouds",
+     "file": "journey/city-clouds.webp",
+     "aspect": 1.7778,
+     "kind": "frame"
+    }
+   ],
+   "relief": "journey/city-relief.webp",
+   "portal": {
+    "x": 0.75,
+    "y": 0.53,
+    "w": 0.25
+   }
+  },
+  {
+   "id": "hall",
+   "tone": "light",
+   "accent": "#4f46e5",
+   "files": {
+    "xs": "journey/hall-xs.webp",
+    "sm": "journey/hall-sm.webp",
+    "lg": "journey/hall-lg.webp"
+   },
+   "depth0": 0.247,
+   "fronts": [
+    {
+     "id": "racks",
+     "file": "journey/hall-racks.webp",
+     "aspect": 1.7778,
+     "kind": "frame"
+    }
+   ],
+   "relief": "journey/hall-relief.webp",
+   "portal": {
+    "x": 0.5,
+    "y": 0.46,
+    "w": 0.24
+   }
+  },
+  {
+   "id": "studio",
+   "tone": "dark",
+   "accent": "#a78bfa",
+   "files": {
+    "xs": "journey/studio-xs.webp",
+    "sm": "journey/studio-sm.webp",
+    "lg": "journey/studio-lg.webp"
+   },
+   "depth0": 0.337,
+   "fronts": [
+    {
+     "id": "desk",
+     "file": "journey/studio-desk.webp",
+     "aspect": 1.7778,
+     "kind": "frame"
+    }
+   ],
+   "relief": "journey/studio-relief.webp",
+   "portal": {
+    "x": 0.5,
+    "y": 0.41,
+    "w": 0.46
+   }
+  },
+  {
+   "id": "chip",
+   "tone": "dark",
+   "accent": "#34d399",
+   "files": {
+    "xs": "journey/chip-xs.webp",
+    "sm": "journey/chip-sm.webp",
+    "lg": "journey/chip-lg.webp"
+   },
+   "depth0": 0.898,
+   "fronts": [
+    {
+     "id": "parts",
+     "file": "journey/chip-parts.webp",
+     "aspect": 1.7778,
+     "kind": "frame"
+    }
+   ],
+   "relief": "journey/chip-relief.webp",
+   "portal": {
+    "x": 0.67,
+    "y": 0.47,
+    "w": 0.29,
+    "round": 0.05
+   }
+  },
+  {
+   "id": "library",
+   "tone": "dark",
+   "accent": "#fbbf24",
+   "files": {
+    "xs": "journey/library-xs.webp",
+    "sm": "journey/library-sm.webp",
+    "lg": "journey/library-lg.webp"
+   },
+   "depth0": 0.314,
+   "fronts": [
+    {
+     "id": "stacks",
+     "file": "journey/library-stacks.webp",
+     "aspect": 1.7778,
+     "kind": "frame"
+    }
+   ],
+   "relief": "journey/library-relief.webp",
+   "portal": {
+    "x": 0.33,
+    "y": 0.42,
+    "w": 0.32
+   }
+  },
+  {
+   "id": "lake",
+   "tone": "dark",
+   "accent": "#38bdf8",
+   "files": {
+    "xs": "journey/lake-xs.webp",
+    "sm": "journey/lake-sm.webp",
+    "lg": "journey/lake-lg.webp"
+   },
+   "depth0": 0.4,
+   "fronts": [
+    {
+     "id": "subject",
+     "file": "journey/lake-subject.webp",
+     "aspect": 1.7778,
+     "kind": "subject"
+    }
+   ],
+   "relief": "journey/lake-relief.webp"
+  }
+ ],
+ "slabs": [
+  {
+   "id": "client",
+   "file": "architecture-slab-client.webp",
+   "aspect": 1.6589
+  },
+  {
+   "id": "core",
+   "file": "architecture-slab-core.webp",
+   "aspect": 1.6589
+  },
+  {
+   "id": "cloud",
+   "file": "architecture-slab-cloud.webp",
+   "aspect": 1.6589
+  },
+  {
+   "id": "backup",
+   "file": "architecture-slab-backup.webp",
+   "aspect": 1.6589
+  }
+ ],
+ "photos": [
+  {
+   "id": "portrait",
+   "title": "Portrait",
+   "src": "/assets/images/sami.jpg",
+   "aspect": 1.0,
+   "files": {
+    "plate": "photos/portrait-plate.webp",
+    "subject": "photos/portrait-subject.webp"
+   },
+   "maskShift": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "park",
+   "title": "Portrait & Outdoors",
+   "src": "/assets/gallery/Img0.jpg",
+   "aspect": 1.0,
+   "files": {
+    "plate": "photos/park-plate.webp",
+    "subject": "photos/park-subject.webp"
+   },
+   "maskShift": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "canal",
+   "title": "Goch & Niederrhein",
+   "src": "/assets/gallery/Img1.jpg",
+   "aspect": 1.7763,
+   "files": {
+    "plate": "photos/canal-plate.webp",
+    "subject": "photos/canal-subject.webp"
+   },
+   "maskShift": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "pier",
+   "title": "Project Milestone",
+   "src": "/assets/gallery/Img3.jpg",
+   "aspect": 0.75,
+   "files": {
+    "plate": "photos/pier-plate.webp",
+    "subject": "photos/pier-subject.webp"
+   },
+   "maskShift": [
+    0,
+    0
+   ]
+  }
+ ]
+}
