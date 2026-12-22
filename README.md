@@ -25,6 +25,7 @@ There are no cuts and no cross-fades between sections. By the time you reach the
 - **The text is part of the shot.** Each section's content is a sheet that hangs in its picture. It arrives with the picture and is flown through before the camera reaches the next frame. While you read, it holds still.
 - **Blueprint mode.** The *Blueprint* button (or the `X` key) redraws the whole site as a technical drawing, live in the shader. The pointer becomes a lens onto the finished picture.
 - **Your own photo stays your own.** The lake photo is extended to the left by the model, but the person is always made of the original pixels.
+- **It keeps its pace.** The engine draws no more pixels than the pictures hold, watches the real frame rate, and gives slower graphics chips fewer pixels instead of fewer frames.
 - **Navigation is a camera move too.** A menu link travels straight to its picture, however many lie in between.
 
 EN / DE / AR (right to left), its own arrangement for phones, and a calm page without camera movement for visitors who prefer reduced motion or have no WebGL. The design system (type, colours, buttons, top bar, scroll ruler, footer) is the original portfolio's.

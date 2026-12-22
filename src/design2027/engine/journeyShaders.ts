@@ -57,10 +57,11 @@ export const plateFragment = /* glsl */ `
   void main() {
     vec2 uv = vUv;
     float depth = uDepth0;
-    if (uHasRelief > 0.5) {
+    if (uHasRelief > 0.5 && abs(uDolly) + abs(uShift.x) + abs(uShift.y) > 0.0002) {
       vec2 p = uv;
-      for (int i = 0; i < 5; i++) {
-        depth = relief(p);
+      for (int i = 0; i < 4; i++) {
+        // A rough read finds the place, the last one is smooth.
+        depth = i < 3 ? texture2D(uRelief, p, 3.0).r : relief(p);
         float d = depth - uDepth0;
         p = uPortal.xy + (uv - uPortal.xy) / max(0.35, 1.0 + d * uDolly) - uShift * d;
       }
@@ -296,8 +297,7 @@ export const finalFragment = /* glsl */ `
         float t = (float(i) + j) / 12.0;
         float k = 1.0 - t * 0.55;
         vec2 p = vUv + toC * uBlur * t;
-        // The faintest split of red and blue, only while moving fast.
-        col += vec3(texture2D(uScene, p + toC * uBlur * 0.03).r, texture2D(uScene, p).g, texture2D(uScene, p - toC * uBlur * 0.03).b) * k;
+        col += texture2D(uScene, p).rgb * k;
         w += k;
       }
       col /= w;

@@ -53,6 +53,8 @@ interface Options {
 const A = 16 / 9;
 /** Pictures are a touch larger than the window, so leaning against the pointer never shows an edge. */
 const OVERSCAN = 1.045;
+/** The pictures hold about this much detail; drawing more pixels only costs frames. */
+const PIXEL_BUDGET = { lg: 2.4e6, sm: 1.5e6 };
 
 /** beta: how close it hangs (it rushes past earlier), rest: how far outside the window it waits. */
 const FRONT: Record<string, { beta: number; lean: number; drift: number; rest?: number }> = {
@@ -131,6 +133,8 @@ export class Journey {
   private raf = 0;
   private disposed = false;
   private upgrades: (() => Promise<void>)[] = [];
+  /** Slower graphics chips get fewer pixels instead of fewer frames. */
+  private pace = { scale: 1, sum: 0, n: 0, before: 0, fixed: false };
 
   constructor(private canvas: HTMLCanvasElement, private opts: Options) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -475,7 +479,7 @@ export class Journey {
   resize() {
     const w = window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, this.opts.quality === 'lg' ? 1.5 : 1.75);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.opts.quality === 'lg' ? 1.5 : 1.75, Math.sqrt(PIXEL_BUDGET[this.opts.quality] / (w * h))) * this.pace.scale;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     const v = w / h;
@@ -558,14 +562,38 @@ export class Journey {
   private tick = (now: number) => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.tick);
-    const dt = Math.min(0.05, (now - this.last) / 1000);
+    const frame = now - this.last;
+    const dt = Math.min(0.05, frame / 1000);
     this.last = now;
     if (document.hidden) return;
+    this.keepPace(frame);
     this.time += this.opts.reducedMotion ? 0 : dt;
     this.advance(dt);
     this.draw(dt);
     this.opts.onFrame?.(this);
   };
+
+  /** Watch the real frame rate; below about 48 fps, draw at a lower resolution, as long as that helps. */
+  private keepPace(ms: number) {
+    const p = this.pace;
+    if (p.fixed || !this.boot.done || this.upgrades.length || ms > 250) return;
+    p.sum += ms;
+    if (++p.n < 40) return;
+    const mean = p.sum / p.n;
+    p.sum = p.n = 0;
+    if (p.before && mean > p.before * 0.93) {
+      // Fewer pixels made no difference, so the limit is elsewhere (a 30 Hz screen, power saving): back to sharp.
+      p.scale = Math.min(1, p.scale / 0.84);
+      p.fixed = true;
+    } else if (mean > 21 && p.scale > 0.6) {
+      p.before = mean;
+      p.scale *= 0.84;
+    } else {
+      p.before = 0;
+      return;
+    }
+    this.resize();
+  }
 
   private advance(dt: number) {
     if (this.boot.on) {
