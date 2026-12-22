@@ -84,9 +84,13 @@ export async function buildOrbitTiles(): Promise<OrbitTileArt[]> {
       const hl = ctx.createLinearGradient(0, o, 0, o + 40);
       hl.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
       hl.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      roundRect(ctx, o + 3, o + 3, tile - 6, 40, 54);
+      // Clipped to the tile: a 40px strip is too short for the tile's own corner radius.
+      ctx.save();
+      roundRect(ctx, o + 3, o + 3, tile - 6, tile - 6, 55);
+      ctx.clip();
       ctx.fillStyle = hl;
-      ctx.fill();
+      ctx.fillRect(o, o, tile, 40);
+      ctx.restore();
 
       const markup = renderToStaticMarkup(createElement(def.Icon, { size: 92, color: '#ffffff', strokeWidth: 2 }));
       const icon = await loadSvg(markup).catch(() => null);

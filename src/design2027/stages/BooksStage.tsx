@@ -23,7 +23,7 @@ export const BooksStage: React.FC<{ locale: Locale }> = ({ locale }) => {
   const copy = PORTFOLIO_COPY[locale];
 
   return (
-    <Stage id="books" index={4} length={4} className="sk27-bk">
+    <Stage id="books" index={5} length={4} className="sk27-bk">
       <Layer depth={0.6} className="bk-head" pose={(p, c) => inOut(p, c)}>
         <SectionHeader code={copy.sections.books.code} label={copy.sections.books.label} meta={copy.sections.books.meta} />
         <h2 className="sk-display-h2">

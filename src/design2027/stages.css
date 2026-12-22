@@ -64,6 +64,15 @@
   max-width: 560px;
 }
 
+/* Section labels stay on one line; in the narrow headers the long meta text steps aside. */
+.sk27-stage .sk-section-bar {
+  white-space: nowrap;
+}
+
+.sk-head-layer .sk-section-meta {
+  display: none;
+}
+
 /* ---------------------------------------------------------------- hero */
 
 .sk27 .sk27-hero .sk27-stage-view {
@@ -126,6 +135,12 @@
   text-shadow: none;
 }
 
+/* Arabic letters reach further below the line. */
+[dir='rtl'] .sk27-hero-name {
+  line-height: 1.3;
+  margin-bottom: 22px;
+}
+
 .sk27-hero-marquee {
   left: 0;
   right: 0;
@@ -145,7 +160,6 @@
 /* ---------------------------------------------------------------- shared card language */
 
 .xp-hl-card,
-.xp-node-card,
 .xp-live-card,
 .xp-metric-chip,
 .pj-chip,
@@ -191,13 +205,15 @@
   gap: 4px;
 }
 
+/* The logo is light type on transparency, so it needs the dark tile of the original card. */
 .xp-role-logo {
-  width: 52px;
-  height: 52px;
+  width: 104px;
+  height: 58px;
+  border: 1px solid var(--line);
   border-radius: 6px;
   object-fit: contain;
-  background: #fff;
-  padding: 4px;
+  background: #0b0c0f;
+  padding: 5px 8px;
 }
 
 .xp-role-company {
@@ -252,78 +268,10 @@
   padding-top: 2px;
 }
 
-.xp-pipe-head {
-  inset-inline-start: 7vw;
-  top: 29vh;
-}
-
-.xp-pipe-title {
-  margin: 8px 0 0;
-  font-family: var(--font-display);
-  font-size: clamp(26px, 2.6vw, 38px);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: var(--ink-strong);
-}
-
-.xp-pipe-line {
-  inset-inline-start: 9vw;
-  inset-inline-end: 9vw;
-  top: 58vh;
-  height: 2px;
-  transform-origin: 0 50%;
-}
-
-[dir='rtl'] .xp-pipe-line {
-  transform-origin: 100% 50%;
-}
-
-.xp-pipe-line span {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, var(--sk-indigo), var(--sk-cyan), var(--sk-emerald));
-  box-shadow: 0 0 18px rgba(56, 189, 248, 0.6);
-}
-
-.xp-node {
-  top: 47vh;
-  width: 19vw;
-}
-.xp-node-0 { inset-inline-start: 7vw; }
-.xp-node-1 { inset-inline-start: 28vw; }
-.xp-node-2 { inset-inline-start: 49vw; }
-.xp-node-3 { inset-inline-start: 70vw; }
-
-
-.xp-node-card {
-  display: grid;
-  gap: 4px;
-  padding: 16px;
-  font-size: 13px;
-  color: var(--ink-muted);
-}
-
-.xp-node-card strong {
-  font-family: var(--font-display);
-  font-size: 17px;
-  color: var(--ink-strong);
-}
-
-.xp-node-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  margin-bottom: 6px;
-  border-radius: 6px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--sk-indigo), var(--sk-cyan));
-}
-
 .xp-live {
-  inset-inline-start: 7vw;
-  top: 70vh;
-  width: min(62vw, 760px);
+  inset-inline-start: 54vw;
+  top: 47vh;
+  width: 34.2vw;
 }
 
 .xp-live-card {
@@ -332,7 +280,7 @@
 
 .xp-live-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 10px;
   margin-top: 10px;
 }
@@ -354,7 +302,7 @@
 }
 
 .xp-metric {
-  top: 28vh;
+  top: 26vh;
   width: 11vw;
 }
 .xp-metric-0 { inset-inline-start: 54vw; }
@@ -383,6 +331,8 @@
 
 .pj-head {
   width: min(40vw, 600px);
+  /* Above the outline numeral. */
+  z-index: 2;
 }
 
 .pj-num {
@@ -1036,14 +986,14 @@
   color: var(--sk-cyan);
 }
 .cr-label-edu { inset-inline-start: 7vw; }
-.cr-label-cert { inset-inline-start: 63vw; color: var(--sk-amber); }
+.cr-label-cert { inset-inline-start: 47.4vw; color: var(--sk-amber); }
 
 .cr-mile {
   top: 39vh;
 }
-.cr-edu-0 { inset-inline-start: 7vw; width: 26vw; }
-.cr-edu-1 { inset-inline-start: 35vw; width: 26vw; }
-.cr-cert { inset-inline-start: 63vw; width: 25vw; }
+.cr-edu-0 { inset-inline-start: 7vw; width: 19vw; }
+.cr-edu-1 { inset-inline-start: 27.2vw; width: 19vw; }
+.cr-cert { inset-inline-start: 47.4vw; width: 19vw; }
 .cr-cert-1 { top: 60vh; }
 .cr-cert-2 { top: 81vh; }
 
@@ -1130,9 +1080,9 @@
 }
 
 .cr-photo {
-  inset-inline-start: 41vw;
-  top: 28vh;
-  width: 18vw;
+  inset-inline-start: 7vw;
+  top: 36vh;
+  width: 13.8vw;
 }
 
 .sk27-lcard {
@@ -1190,17 +1140,24 @@
 
 /* ---------------------------------------------------------------- contact */
 
-.ct-far {
-  inset-inline-start: 4vw;
-  bottom: 6vh;
+.ct-hello {
+  inset-inline-start: 7vw;
+  top: 62vh;
+  display: grid;
+  gap: 10px;
+}
+
+.ct-hello a {
   font-family: var(--font-display);
+  font-size: clamp(26px, 3.7vw, 58px);
   font-weight: 800;
-  font-size: 7.4vw;
-  letter-spacing: -0.04em;
-  color: transparent;
-  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.16);
-  white-space: nowrap;
-  pointer-events: none;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  color: var(--ink-strong);
+}
+
+.ct-hello a:hover {
+  color: var(--sk-cyan);
 }
 
 .ct-form {
@@ -1217,11 +1174,205 @@
 }
 
 .ct-form .sk-container {
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  /* Clear of the scroll ruler on either side. */
+  width: min(1260px, 100vw - 300px);
+  background: color-mix(in srgb, var(--bg) 74%, transparent);
   border: 1px solid var(--line);
   border-radius: 8px;
   padding-top: 26px;
   padding-bottom: 26px;
+}
+
+/* ---------------------------------------------------------------- architecture (exploded platforms) */
+
+.ar-head {
+  inset-inline-start: 7vw;
+  top: calc(var(--topbar-h) + 4.5vh);
+  width: min(27.5vw, 430px);
+  z-index: 2;
+}
+
+.ar-head .sk-btn {
+  margin-top: 20px;
+}
+
+.sk27-ar {
+  --slab: min(34vw, 58vh);
+  --axis: 55vw;
+}
+
+.ar-slab {
+  inset-inline-start: calc(var(--axis) - var(--slab) / 2);
+  top: calc(50vh + var(--topbar-h) / 2 - var(--slab) * 0.3);
+  width: var(--slab);
+  pointer-events: none;
+}
+
+.ar-slab img {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 26px 22px rgba(0, 0, 0, 0.55));
+}
+
+.ar-slab.is-on img {
+  filter: drop-shadow(0 26px 22px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 22px rgba(56, 189, 248, 0.45));
+}
+
+/* The platforms join in when the site is switched to its blueprint. */
+.sk27.is-blueprint .ar-slab img,
+.sk27.is-blueprint .sk27-lcard-plate {
+  filter: grayscale(1) contrast(1.35) brightness(0.62) sepia(1) hue-rotate(162deg) saturate(4.2);
+}
+
+/* Requests falling through the open stack. */
+.ar-beam {
+  inset-inline-start: calc(var(--axis) - 40px);
+  top: calc(50vh + var(--topbar-h) / 2 - 30vh);
+  width: 80px;
+  height: 58vh;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.ar-beam i {
+  position: relative;
+  width: 2px;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, transparent, rgba(56, 189, 248, 0.28) 12%, rgba(56, 189, 248, 0.28) 88%, transparent);
+}
+
+.ar-beam i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(180deg, transparent 0 74px, #7dd3fc 74px 96px);
+  animation: ar-fall 1.5s linear infinite;
+}
+
+.ar-beam i:nth-child(2)::after {
+  animation-duration: 1.1s;
+}
+
+.ar-beam i:nth-child(3)::after {
+  animation-direction: reverse;
+  background: repeating-linear-gradient(180deg, transparent 0 74px, #34d399 74px 88px);
+}
+
+@keyframes ar-fall {
+  from { transform: translateY(-96px); }
+  to { transform: translateY(0); }
+}
+
+.ar-note {
+  inset-inline-start: calc(var(--axis) + var(--slab) / 2 + 2.6vw);
+  top: calc(50vh + var(--topbar-h) / 2 - 38px);
+  width: 14.5vw;
+}
+
+.ar-note::before {
+  content: '';
+  position: absolute;
+  top: 38px;
+  inset-inline-end: 100%;
+  width: 2.4vw;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.ar-note button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg-card) 92%, transparent);
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: start;
+  transition: border-color 0.3s;
+}
+
+.ar-note strong {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  letter-spacing: -0.01em;
+  color: var(--ink-strong);
+}
+
+.ar-note.is-on button {
+  border-color: var(--sk-cyan);
+}
+
+.ar-note.is-on::before {
+  background: var(--sk-cyan);
+}
+
+/* ---------------------------------------------------------------- blueprint switch */
+
+.sk27-xray {
+  position: fixed;
+  inset-inline-start: 22px;
+  bottom: 14px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  background: rgba(19, 21, 29, 0.88);
+  color: #d4d6de;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: transform 0.4s var(--ease-spring), border-color 0.2s, color 0.2s, background 0.2s;
+}
+
+.sk27-xray.is-raised {
+  transform: translateY(-42px);
+}
+
+.sk27-xray:hover {
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+.sk27-xray.is-on {
+  border-color: #38bdf8;
+  background: #0b2a3d;
+  color: #7dd3fc;
+}
+
+/* ---------------------------------------------------------------- first load: the copy arrives while the world builds */
+
+.sk27:not(.sk27-static) .sk27-hero-avatar > *,
+.sk27:not(.sk27-static) .sk27-hero-line > * {
+  opacity: 0;
+}
+
+.sk27.is-booted:not(.sk27-static) .sk27-hero-avatar > *,
+.sk27.is-booted:not(.sk27-static) .sk27-hero-line > * {
+  animation: sk27-arrive 0.9s var(--ease-spring) both;
+  animation-delay: calc(0.35s + var(--k, 0) * 0.11s);
+}
+
+.sk27-hero-line:nth-child(1) { --k: 1; }
+.sk27-hero-line:nth-child(2) { --k: 2; }
+.sk27-hero-line:nth-child(3) { --k: 3; }
+.sk27-hero-line:nth-child(4) { --k: 4; }
+.sk27-hero-line:nth-child(5) { --k: 5; }
+
+@keyframes sk27-arrive {
+  from { opacity: 0; transform: translateY(26px) scale(0.96); }
+  to { opacity: 1; transform: none; }
 }
 
 /* ---------------------------------------------------------------- phones */
@@ -1260,33 +1411,24 @@
     inset-inline-start: 6vw;
     width: 88vw;
   }
-  .xp-hl-0 { top: 26vh; }
-  .xp-hl-1 { top: 42vh; }
-  .xp-hl-2 { top: 58vh; }
-  .xp-hl-3 { top: 74vh; }
+  .xp-hl-0 { top: 27.5vh; }
+  .xp-hl-1 { top: 42.8vh; }
+  .xp-hl-2 { top: 58.1vh; }
+  .xp-hl-3 { top: 73.4vh; }
 
-  .xp-node {
-    width: 42vw;
-  }
-  .xp-node-0 { inset-inline-start: 6vw; top: 38vh; }
-  .xp-node-1 { inset-inline-start: 52vw; top: 38vh; }
-  .xp-node-2 { inset-inline-start: 6vw; top: 60vh; }
-  .xp-node-3 { inset-inline-start: 52vw; top: 60vh; }
-  .xp-pipe-line { display: none; }
-  .xp-pipe-head { inset-inline-start: 6vw; top: 24vh; }
-  .xp-live { display: none; }
-  .xp-metric { width: 28vw; top: 82vh; }
+  .xp-live { inset-inline-start: 6vw; top: 47vh; width: 88vw; }
+  .xp-metric { width: 28vw; top: 28vh; }
   .xp-metric-0 { inset-inline-start: 4vw; }
   .xp-metric-1 { inset-inline-start: 36vw; }
   .xp-metric-2 { inset-inline-start: 68vw; }
 
   .pj-num { font-size: 28vh; top: 14vh; }
   .pj-media { inset-inline-start: 6vw; top: 27vh; width: 88vw; }
-  .pj-text { inset-inline-start: 6vw; top: 53vh; width: 88vw; }
+  .pj-text { inset-inline-start: 6vw; top: 50.5vh; width: 88vw; }
   .pj-desc, .pj-credits, .pj-chip, .pj-chapters { display: none !important; }
   .pj-index { grid-template-columns: repeat(3, 1fr); }
   .pj-index-all { grid-column: 1 / -1; justify-content: center; }
-  .pj-index { top: 80vh; }
+  .pj-index { top: 76vh; }
   .pj-all-head { inset-inline-start: 6vw; top: calc(var(--topbar-h) + 2vh); }
   .pj-card {
     --mh: min(7.4vh, calc(66vh / var(--n)));
@@ -1300,7 +1442,9 @@
   .pj-card-body { flex-direction: row; align-items: center; gap: 10px; padding: 0 12px; }
   .pj-card-title { flex: 1; font-size: 15px; }
   .pj-card-links { margin: 0; }
-  .pj-index { inset-inline-start: 4vw; inset-inline-end: 4vw; top: 88vh; gap: 6px; }
+  .pj-index { inset-inline-start: 12px; inset-inline-end: 12px; top: auto; bottom: 12px; gap: 6px; }
+  /* Leaves its corner to the blueprint switch. */
+  .pj-index-all { margin-inline-start: 42px; }
   .pj-index-date { display: none; }
   .pj-index-item { padding: 10px; }
 
@@ -1308,6 +1452,15 @@
   .sk-panel-layer { inset-inline-start: 13vw; top: 28vh; width: 74vw; }
   .sk-panel { min-height: 0; }
 
+  .ar-head { inset-inline-start: 6vw; width: 88vw; top: calc(var(--topbar-h) + 2vh); }
+  .ar-head .sk-lead, .ar-head .sk-btn { display: none; }
+  .sk27-ar { --slab: 72vw; --axis: 50vw; }
+  .ar-slab { top: calc(46vh - var(--slab) * 0.3); }
+  .ar-beam { top: 24vh; height: 44vh; }
+  .ar-note { inset-inline-start: 6vw; top: 76vh; width: 88vw; }
+  .ar-note::before { display: none; }
+  .sk27-xray { inset-inline-start: 12px; bottom: 12px; width: 36px; height: 38px; justify-content: center; padding: 0; }
+  .sk27-xray span { display: none; }
   .bk-book { inset-inline-start: 36vw; top: 26vh; width: 28vw; }
   .bk-stat { inset-inline-start: 6vw; width: 88vw; top: calc(26vh + 39vw + 1.2vh); }
   .bk-stat-num { font-size: 28px; }
@@ -1315,7 +1468,7 @@
   .bk-card .sk-lead { display: none; }
 
   .sk27-stage .sk-display-h2 { font-size: 28px; }
-  .cr-label { top: 26vh; }
+  .cr-label { top: 26.8vh; }
   .cr-label-edu { inset-inline-start: 6vw; }
   .cr-label-cert { inset-inline-start: 6vw; top: 65vh; }
   .cr-edu-0, .cr-edu-1, .cr-cert { inset-inline-start: 6vw; width: 88vw; }
@@ -1327,17 +1480,20 @@
   .cr-card .cr-icon { display: none; }
   .cr-note { display: none; }
   .cr-lang { top: 87vh; }
-  .cr-lang { width: 29vw; }
-  .cr-lang-0 { inset-inline-start: 4vw; }
-  .cr-lang-1 { inset-inline-start: 35.5vw; }
+  .cr-lang { width: 27vw; }
+  .cr-lang-0 { inset-inline-start: 6vw; }
+  .cr-lang-1 { inset-inline-start: 36.5vw; }
   .cr-lang-2 { inset-inline-start: 67vw; }
-  .cr-lang-badge { padding: 8px 10px; }
+  .cr-lang-badge { padding: 8px 9px; gap: 6px; font-size: 13px; }
+  .cr-lang-badge svg { display: none; }
+  .cr-lang-badge strong { font-size: 18px; }
+  .ct-form .sk-container { width: auto; }
   .cr-photo { inset-inline-start: 31vw; top: 34vh; width: 38vw; }
 
   /* The contact form is taller than a phone screen: it scrolls normally. */
   .sk27 .sk27-stage.is-unpin-mobile { height: auto; }
   .is-unpin-mobile .sk27-stage-view { position: relative; height: auto; overflow: visible; }
-  .is-unpin-mobile .ct-far { display: none; }
+  .is-unpin-mobile .ct-hello { display: none; }
   .is-unpin-mobile .ct-form { position: relative; inset: auto; }
 }
 
@@ -1370,8 +1526,7 @@
 }
 
 .sk27-static .pj-num,
-.sk27-static .ct-far,
-.sk27-static .xp-pipe-line {
+.sk27-static .ar-beam {
   display: none;
 }
 
@@ -1388,4 +1543,42 @@
   .sk27-sk .sk27-stage-view {
     perspective-origin: 50% 50%;
   }
+}
+
+.sk27-static .ar-slab {
+  width: 320px;
+}
+
+/* Phones: follow the browser bar as it slides away, so nothing bottom-aligned hides under it. */
+@media (max-width: 767px) {
+  .sk27-stage-view { height: 100dvh; }
+}
+
+/* On phones the contact form scrolls under this corner, so the switch steps aside. */
+@media (max-width: 767px) {
+  .sk27-xray.is-over-form { display: none; }
+}
+
+/* Short phones: one-line section headers and tighter copy, so headings never reach the content below. */
+@media (max-width: 767px) and (max-height: 740px) {
+  .sk27-stage .sk-section-header { margin-bottom: 14px; }
+  .sk27-stage .sk-section-meta { display: none; }
+  .sk27-stage .sk-display-h2 { font-size: 22px; }
+
+  .sk27-hero-center { padding-bottom: 48px; }
+  .sk27-hero .sk-hero-meta-strip { display: none; }
+  .sk27-popout { zoom: 0.78; }
+
+  .xp-hl-card { padding: 10px 12px; }
+  .xp-metric { top: 25vh; }
+  .xp-live { top: 50vh; }
+  .xp-hl-card p { font-size: 12.5px; line-height: 1.42; }
+
+  .pj-media { top: 26vh; width: 68vw; }
+  .pj-title { font-size: 22px; }
+  .pj-sub { display: none; }
+  .pj-text .sk-tag-row { max-height: 28px; overflow: hidden; }
+
+  .bk-info { top: 57vh; }
+  .bk-info .sk-tag-row { display: none; }
 }

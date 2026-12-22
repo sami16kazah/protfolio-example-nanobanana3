@@ -68,7 +68,7 @@ export interface CameraState {
 }
 
 /** Chamber lateral offsets in the 3D world; content directions are derived from them. */
-export const CHAMBER_OFFSET_X = [0, -9, 9, -8.5, 9, -8.5, 9];
+export const CHAMBER_OFFSET_X = [0, 9, -9, 9, -8.5, 9, -8.5, 9];
 
 /** Scroll share (of a stage's pinned range) used by the camera flight in and out. */
 export const FLIGHT_IN = 0.16;

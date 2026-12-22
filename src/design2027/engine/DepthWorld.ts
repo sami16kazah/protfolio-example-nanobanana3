@@ -13,6 +13,8 @@ export interface LayerManifest {
   aspect: number;
   overscan?: number;
   exposure?: number;
+  /** Additive layers only: packets of light run along the trails. */
+  flow?: number;
   files: { lg: string; sm: string };
 }
 
@@ -21,7 +23,46 @@ export interface ChamberManifest {
   fog: string;
   accent: string;
   layers: LayerManifest[];
+  /** Blueprint drawing of the plate, and how the scan front crosses the picture. */
+  twin?: { files: { lg: string; sm: string }; build: 'radial' | 'sweep' | 'up' | 'depth' };
+  /** Depth map of the plate, for per-pixel relief. */
+  relief?: { file: string; strength: number };
+  /** Single cut-out objects that float on their own. */
+  objects?: { id: number; file: string; aspect: number }[];
+  /** Isometric platforms (used by the architecture scene, in HTML). */
+  slabs?: { id: string; file: string; aspect: number }[];
+  twinkle?: number;
 }
+
+/** Where a floating object rests: x / y in screen halves, depth in world units, size in screen heights. */
+type Placement = [x: number, y: number, depth: number, size: number];
+const PLACEMENTS: Record<string, Placement[]> = {
+  hero: [
+    [-0.84, -0.3, 11, 0.3],
+    [0.83, -0.44, 10, 0.25],
+    [0.72, 0.5, 14, 0.2],
+    [-0.7, 0.58, 15, 0.2],
+    [0.99, 0.1, 9, 0.2],
+    [-0.99, 0.2, 9, 0.22],
+    [-0.55, -0.82, 8.5, 0.22],
+    [0.47, -0.88, 8, 0.2],
+    [0.3, 0.68, 19, 0.12],
+  ],
+  skills: [
+    [-0.24, -0.62, 12, 0.32],
+    [0.9, 0.56, 11, 0.26],
+    [-0.92, -0.78, 10, 0.24],
+    [0.9, -0.56, 10, 0.28],
+    [-0.22, 0.44, 17, 0.15],
+    [0.1, -0.86, 9, 0.18],
+    [0.6, 0.86, 18, 0.15],
+    [-0.62, 0.9, 16, 0.14],
+    [0.99, 0.02, 15, 0.13],
+  ],
+};
+const BUILD_KIND = { radial: 0, sweep: 1, up: 2, depth: 3 } as const;
+/** Seconds the scan front needs to turn a blueprint into the real scene. */
+const BUILD_TIME = 2.6;
 
 export interface OrbitHover {
   id: string;
@@ -45,7 +86,7 @@ interface WorldOptions {
 const GAP = 36;
 /** Chambers alternate left / right (and slightly up / down), so every flight curves and turns. */
 const OFFSET_X = CHAMBER_OFFSET_X;
-const OFFSET_Y = [0, -1.2, 0.9, -1.2, 0.9, -1.2, 0.9, -1.2];
+const OFFSET_Y = [0, -1.2, -5.5, 0.9, -1.2, 0.9, -1.2, 4.5];
 /** How far a stage can slide the camera sideways (world units), e.g. along the projects track. */
 const TRUCK = 5.5;
 const FOV = 45;
@@ -68,6 +109,10 @@ interface LayerObject {
   baseY: number;
   text?: DepthText;
   runRatio?: number;
+  /** Floating object: rest placement plus its current push away from the pointer. */
+  object?: { at: Placement; push: THREE.Vector2 };
+  /** The lake photograph flips in right-to-left layouts, so you never stand behind the text. */
+  mirrorable: boolean;
 }
 
 interface Chamber {
@@ -79,6 +124,10 @@ interface Chamber {
   textLayer?: LayerObject;
   loading: boolean;
   loaded: boolean;
+  /** 0 = blueprint, 1 = built. */
+  build: number;
+  /** 0…1 arrival of the floating objects. Both restart when the camera comes back after leaving. */
+  enter: number;
 }
 
 interface OrbitTile {
@@ -126,6 +175,15 @@ export class DepthWorld {
   private pointer = new THREE.Vector2();
   private pointerNdc = new THREE.Vector2(9, 9);
   private viewAspect = 1;
+  private started = false;
+  private blueprint = false;
+  private mirrored = false;
+  private lensOn = false;
+  private lensMoved = -10;
+  private lensRadius = 0;
+  private lensNdc = new THREE.Vector2();
+  private lens = { value: new THREE.Vector3() };
+  private blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
 
   private orbit: OrbitTile[] = [];
   private orbitGroup = new THREE.Group();
@@ -151,10 +209,11 @@ export class DepthWorld {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.quality === 'sm' ? 1.5 : 1.75));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
+    this.blank.needsUpdate = true;
 
     opts.chambers.forEach((manifest, index) => {
       const origin = new THREE.Vector3(OFFSET_X[index % OFFSET_X.length], OFFSET_Y[index % OFFSET_Y.length], -index * GAP);
-      const chamber: Chamber = { index, manifest, origin, layers: [], loading: false, loaded: false };
+      const chamber: Chamber = { index, manifest, origin, layers: [], loading: false, loaded: false, build: opts.reducedMotion ? 1 : 0, enter: opts.reducedMotion ? 1 : 0 };
       this.chambers.push(chamber);
       // A procedural stand-in plate, crossfaded away once the real plate has loaded.
       const backDepth = manifest.layers.find((l) => l.blend === 'opaque')?.depth ?? 30;
@@ -180,13 +239,32 @@ export class DepthWorld {
     this.truckTarget = THREE.MathUtils.clamp(truck, -1, 1);
   }
 
-  /** Pointer in -1…1 (y up). */
-  setPointer(x: number, y: number) {
+  /** Let the hero build itself (called once the preloader lifts). */
+  start() {
+    this.started = true;
+  }
+
+  setMirrored(on: boolean) {
+    if (on === this.mirrored) return;
+    this.mirrored = on;
+    this.resize();
+  }
+
+  /** Turn the whole world into its blueprint, or build it again. */
+  setBlueprint(on: boolean) {
+    this.blueprint = on;
+  }
+
+  /** Pointer in -1…1 (y up). `lens`: the pointer is over open scenery, so the x-ray lens may show. */
+  setPointer(x: number, y: number, lens = false) {
+    this.lensOn = lens;
+    this.lensMoved = this.timer.getElapsed();
     this.pointerNdc.set(x, y);
     if (!this.opts.reducedMotion) this.pointerTarget.set(x, y);
   }
 
   clearPointer() {
+    this.lensOn = false;
     this.pointerNdc.set(9, 9);
     this.pointerTarget.set(0, 0);
   }
@@ -283,6 +361,7 @@ export class DepthWorld {
         mat.dispose();
       }
     });
+    this.blank.dispose();
     this.renderer.dispose();
   }
 
@@ -305,9 +384,10 @@ export class DepthWorld {
   private makeLayer(
     chamber: Chamber,
     texture: THREE.Texture,
-    spec: Pick<LayerManifest, 'blend' | 'depth' | 'aspect' | 'drift' | 'wave' | 'overscan' | 'exposure'>,
+    spec: Pick<LayerManifest, 'blend' | 'depth' | 'aspect' | 'drift' | 'wave' | 'overscan' | 'exposure' | 'flow'> & { id?: string },
     initialOpacity: number,
     mode: number = MODE[spec.blend],
+    placement?: Placement,
   ): LayerObject {
     const wave = spec.wave > 0;
     const geometry = new THREE.PlaneGeometry(1, 1, wave ? 48 : 1, wave ? 27 : 1);
@@ -316,6 +396,23 @@ export class DepthWorld {
       fragmentShader: layerFragment,
       uniforms: {
         uMap: { value: texture },
+        uTwin: { value: this.blank },
+        uRelief: { value: this.blank },
+        uHasTwin: { value: 0 },
+        uHasRelief: { value: 0 },
+        uAccent: { value: new THREE.Color(chamber.manifest.accent) },
+        uFlow: { value: spec.flow ?? 0 },
+        uTwinkle: { value: (mode === MODE.opaque || mode === MODE.key) && !placement ? chamber.manifest.twinkle ?? 0 : 0 },
+        uBuild: { value: 1 },
+        // You stay real, even when the world around you is still a drawing.
+        uDrawable: { value: spec.id === 'subject' ? 0 : 1 },
+        uBuildKind: { value: BUILD_KIND[chamber.manifest.twin?.build ?? 'radial'] },
+        uAspect: { value: spec.aspect },
+        uEdge: { value: (mode === MODE.key || mode === MODE.add) && !placement ? 1 : 0 },
+        uShift: { value: new THREE.Vector2() },
+        // One shared lens for every layer, so it cuts through the whole stack.
+        uLens: this.lens,
+        uTexel: { value: new THREE.Vector2(1.5 / 1376, 1.5 / 768) },
         uMode: { value: mode },
         uTime: { value: 0 },
         uOpacity: { value: 0 },
@@ -346,6 +443,8 @@ export class DepthWorld {
       overscan: spec.overscan ?? (plate ? 1.3 : 1.12),
       fadeIn: initialOpacity,
       baseY: chamber.origin.y,
+      object: placement && { at: placement, push: new THREE.Vector2() },
+      mirrorable: chamber.manifest.id === 'credentials' && mode !== MODE.text,
     };
     this.sizeLayer(layer);
     return layer;
@@ -370,6 +469,13 @@ export class DepthWorld {
       layer.mesh.position.y = layer.baseY + (layer.text.y * visibleH) / 2;
       return;
     }
+    if (layer.object) {
+      // Objects are sized against the shorter side, so they never fill a phone screen.
+      const size = layer.object.at[3] * Math.min(visibleH, visibleW * 1.15);
+      const h = layer.aspect > 1 ? size / Math.sqrt(layer.aspect) : size;
+      layer.mesh.scale.set(h * layer.aspect, h, 1);
+      return;
+    }
     let h = visibleH * layer.overscan;
     let w = h * layer.aspect;
     const minW = visibleW * layer.overscan;
@@ -378,7 +484,7 @@ export class DepthWorld {
       w *= s;
       h *= s;
     }
-    layer.mesh.scale.set(w, h, 1);
+    layer.mesh.scale.set(this.mirrored && layer.mirrorable ? -w : w, h, 1);
   }
 
   private buildParticles() {
@@ -421,12 +527,12 @@ export class DepthWorld {
 
   // ---------------------------------------------------------------- loading
 
-  private loadTexture(url: string): Promise<THREE.Texture> {
+  private loadTexture(url: string, data = false): Promise<THREE.Texture> {
     return new Promise((resolve, reject) => {
       this.loader.load(
         url,
         (tex) => {
-          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.colorSpace = data ? THREE.NoColorSpace : THREE.SRGBColorSpace;
           tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
           tex.minFilter = THREE.LinearMipmapLinearFilter;
           this.renderer.initTexture(tex);
@@ -442,13 +548,41 @@ export class DepthWorld {
     const chamber = this.chambers[index];
     if (!chamber || chamber.loading || chamber.loaded) return;
     chamber.loading = true;
-    const results = await Promise.allSettled(
-      chamber.manifest.layers.map(async (spec) => {
-        const tex = await this.loadTexture(this.opts.assetBase + spec.files[this.opts.quality]);
+    const { layers, twin, relief, objects = [], id } = chamber.manifest;
+    const base = this.opts.assetBase;
+    // The plate waits for its blueprint and depth map, so it never pops from flat to relief.
+    const companions = Promise.all([
+      twin ? this.loadTexture(base + twin.files[this.opts.quality]).catch(() => null) : null,
+      relief ? this.loadTexture(base + relief.file, true).catch(() => null) : null,
+    ]);
+    const results = await Promise.allSettled([
+      ...layers.map(async (spec) => {
+        const tex = await this.loadTexture(base + spec.files[this.opts.quality]);
+        const [twinTex, reliefTex] = spec.blend === 'opaque' ? await companions : [null, null];
         if (this.disposed) return;
-        chamber.layers.push(this.makeLayer(chamber, tex, spec, 0));
+        const layer = this.makeLayer(chamber, tex, spec, 0);
+        const u = layer.mesh.material.uniforms;
+        if (twinTex) {
+          u.uTwin.value = twinTex;
+          u.uHasTwin.value = 1;
+        }
+        if (reliefTex) {
+          u.uRelief.value = reliefTex;
+          u.uHasRelief.value = 1;
+        }
+        chamber.layers.push(layer);
       }),
-    );
+      ...objects.map(async (obj, i) => {
+        const at = PLACEMENTS[id]?.[i];
+        if (!at) return;
+        const tex = await this.loadTexture(base + obj.file);
+        if (this.disposed) return;
+        const layer = this.makeLayer(chamber, tex, { blend: 'key', depth: at[2], aspect: obj.aspect, drift: 0, wave: 0 }, 0, MODE.key, at);
+        const image = tex.image as { width: number; height: number };
+        layer.mesh.material.uniforms.uTexel.value.set(1.5 / image.width, 1.5 / image.height);
+        chamber.layers.push(layer);
+      }),
+    ]);
     results.forEach((r) => r.status === 'rejected' && console.warn('[2027] layer failed to load', r.reason));
     chamber.loaded = true;
     chamber.loading = false;
@@ -463,6 +597,64 @@ export class DepthWorld {
     if (index === cur) return 1 - THREE.MathUtils.smoothstep(t, plate ? 0.4 : 0.2, plate ? 0.8 : 0.6);
     if (index === cur + 1) return THREE.MathUtils.smoothstep(t, plate ? 0.28 : 0.4, plate ? 0.72 : 0.88);
     return 0;
+  }
+
+  /** Advance a chamber between blueprint (0) and built (1). It builds on arrival, and again after you have left it. */
+  private stepBuild(chamber: Chamber, dt: number) {
+    const away = Math.abs(chamber.index - this.pos);
+    if (this.opts.reducedMotion) {
+      chamber.build = this.blueprint ? 0 : 1;
+      return;
+    }
+    if (away > 1.2) {
+      chamber.build = 0;
+      chamber.enter = 0;
+      return;
+    }
+    const arrived = chamber.index === 0 ? this.started : away < 0.42;
+    const goal = this.blueprint ? 0 : arrived || chamber.build > 0 ? 1 : 0;
+    const step = dt / BUILD_TIME;
+    if (arrived || chamber.enter > 0) chamber.enter = Math.min(1, chamber.enter + step);
+    chamber.build = THREE.MathUtils.clamp(chamber.build + THREE.MathUtils.clamp(goal - chamber.build, -step * 1.4, step), 0, 1);
+  }
+
+  /** Relief offset, from where the camera stands in the chamber, in the plate's own uv. */
+  private aimPlate(layer: LayerObject, chamber: Chamber, time: number) {
+    const u = layer.mesh.material.uniforms;
+    const { scale } = layer.mesh;
+    if (u.uHasRelief.value) {
+      const strength = (chamber.manifest.relief?.strength ?? 0) * 1.25;
+      const sway = this.opts.reducedMotion ? 0 : 0.35;
+      const soft = (v: number) => 0.03 * Math.tanh(v / 0.03);
+      u.uShift.value.set(
+        -soft(((this.camPos.x - chamber.origin.x + Math.sin(time * 0.31) * sway) / scale.x) * strength),
+        -soft(((this.camPos.y - chamber.origin.y + Math.cos(time * 0.27) * sway * 0.6) / scale.y) * strength),
+      );
+    }
+  }
+
+  /** Each object bobs on its own clock, flies in from the outside while the scene builds, and dodges the pointer. */
+  private floatObject(layer: LayerObject, chamber: Chamber, entered: number, dt: number, time: number) {
+    const { at, push } = layer.object!;
+    const halfH = layer.depth * tanHalf;
+    const halfW = halfH * this.viewAspect;
+    // On a phone the hero copy fills the middle, so the upper objects keep to the strip above the name.
+    const atY = this.viewAspect < 0.9 && chamber === this.chambers[0] && at[1] > 0.4 ? Math.max(at[1], 0.66) : at[1];
+    const inX = THREE.MathUtils.smoothstep(entered, 0.05 + (layer.phase / 6.3) * 0.25, 0.62 + (layer.phase / 6.3) * 0.38);
+    const out = (1 - inX) * (1 - inX);
+    const still = this.opts.reducedMotion ? 0 : 1;
+    const dx = at[0] - this.pointerNdc.x;
+    const dy = atY - this.pointerNdc.y;
+    const near = Math.exp(-(dx * dx * this.viewAspect * this.viewAspect + dy * dy) * 7) * still;
+    const len = Math.hypot(dx, dy) || 1;
+    push.x += ((dx / len) * near * 0.16 * halfH - push.x) * (1 - Math.exp(-dt * 5));
+    push.y += ((dy / len) * near * 0.16 * halfH - push.y) * (1 - Math.exp(-dt * 5));
+    layer.mesh.position.set(
+      chamber.origin.x + at[0] * halfW * (1 + out * 0.9) + push.x + Math.sin(time * 0.23 + layer.phase) * 0.16 * still,
+      chamber.origin.y + atY * halfH * (1 + out * 0.9) + push.y + Math.sin(time * 0.41 + layer.phase * 2) * 0.2 * still,
+      chamber.origin.z - layer.depth + out * 5,
+    );
+    layer.mesh.rotation.set(0, Math.sin(time * 0.19 + layer.phase) * 0.22 * still + push.x * 0.12, Math.sin(time * 0.27 + layer.phase * 3) * 0.07 * still - out * 0.6 - push.x * 0.06);
   }
 
   private toHover(o: OrbitTile): OrbitHover {
@@ -511,8 +703,12 @@ export class DepthWorld {
       m.scale.setScalar(tileSize * tile.scale);
       // As in the original: tiles crossing in front of the name step back in opacity.
       const inFront = m.position.z > c.z;
-      const overName = Math.abs(m.position.x - c.x) < visibleW * 0.3 && Math.abs(m.position.y - c.y) < visibleH * 0.14;
-      const dim = this.hovered === tile ? 1 : inFront && overName ? 0.28 : 1;
+      const dx = Math.abs(m.position.x - c.x);
+      const dy = m.position.y - c.y;
+      const overName = dx < visibleW * 0.3 && Math.abs(dy) < visibleH * 0.14;
+      // …and so do tiles passing under the copy, buttons and links below it.
+      const overCopy = dx < visibleW * (portrait ? 0.5 : 0.24) && dy < -visibleH * 0.08 && dy > -visibleH * 0.46;
+      const dim = this.hovered === tile ? 1 : overCopy ? 0.12 : inFront && overName ? 0.28 : 1;
       m.material.opacity = hidden ? 0 : fade * dim;
       m.visible = !hidden && fade > 0.01;
     }
@@ -546,6 +742,11 @@ export class DepthWorld {
     const k = this.opts.reducedMotion ? 14 : 5.2;
     this.vel += (k * k * (this.target - this.pos) - 2 * k * this.vel) * dt;
     this.pos += this.vel * dt;
+    // The spring only approaches its target; land on it, so "arrived" is a real state.
+    if (Math.abs(this.target - this.pos) < 0.002 && Math.abs(this.vel) < 0.02) {
+      this.pos = this.target;
+      this.vel = 0;
+    }
     this.crane += (this.craneTarget - this.crane) * (1 - Math.exp(-dt * 4));
     this.truck += (this.truckTarget - this.truck) * (1 - Math.exp(-dt * 4));
     this.pointer.lerp(this.pointerTarget, 1 - Math.exp(-dt * 3));
@@ -587,9 +788,17 @@ export class DepthWorld {
     this.fogB.set(this.chambers[Math.min(cur + 1, last)].manifest.fog);
     this.renderer.setClearColor(this.fogA.lerp(this.fogB, THREE.MathUtils.smoothstep(t, 0.35, 0.8)), 1);
 
+    // X-ray lens: follows the pointer over open scenery and closes when it rests.
+    const lensWanted = this.lensOn && !this.blueprint && time - this.lensMoved < 2.6 ? 0.115 : 0;
+    this.lensRadius += (lensWanted - this.lensRadius) * (1 - Math.exp(-dt * 7));
+    if (this.pointerNdc.x < 2) this.lensNdc.lerp(this.pointerNdc, 1 - Math.exp(-dt * 14));
+    const { width, height } = this.renderer.domElement;
+    this.lens.value.set((this.lensNdc.x * 0.5 + 0.5) * width, (this.lensNdc.y * 0.5 + 0.5) * height, this.lensRadius > 0.002 ? this.lensRadius * height : 0);
+
     // Layers: chamber crossfade × proximity fade × load fade.
     for (const chamber of this.chambers) {
       const near = chamber.index >= cur - 1 && chamber.index <= cur + 2;
+      this.stepBuild(chamber, dt);
       const realPlate = chamber.layers.find((l) => l.plate);
       for (const layer of this.allLayers(chamber)) {
         const mesh = layer.mesh;
@@ -601,8 +810,11 @@ export class DepthWorld {
         layer.fadeIn = Math.min(1, layer.fadeIn + dt * 1.2);
         let w = this.weight(chamber.index, this.pos, layer.plate) * layer.fadeIn;
         if (layer === chamber.stand && realPlate) w *= 1 - realPlate.fadeIn;
-        // A chamber's word introduces it; once its content has arrived the word steps aside.
-        if (layer.text && chamber.index > 0 && chamber.index === cur) w *= 1 - THREE.MathUtils.smoothstep(this.crane, 0.0, 0.05);
+        if (layer.text && chamber.index > 0) {
+          // A chamber's word announces it mid-flight and is gone before the content has landed.
+          const ahead = chamber.index - this.pos;
+          w = THREE.MathUtils.smoothstep(ahead, 0.06, 0.2) * (1 - THREE.MathUtils.smoothstep(ahead, 0.42, 0.62));
+        }
         w *= THREE.MathUtils.smoothstep(dist, 0.8, layer.plate ? 5 : 3.2);
         mesh.visible = w > 0.002;
         if (!mesh.visible) continue;
@@ -610,6 +822,20 @@ export class DepthWorld {
         u.uOpacity.value = w;
         u.uTime.value = time;
         u.uFogAmt.value = layer.text ? 0 : THREE.MathUtils.clamp((dist - 9) / 70, 0, 0.45);
+        const b = THREE.MathUtils.smoothstep(chamber.build, 0, 1);
+        if (layer.plate) {
+          u.uBuild.value = b;
+          this.aimPlate(layer, chamber, time);
+        } else if (!layer.text) {
+          // Cut-outs materialise after the front has crossed the picture, the farthest first.
+          const lag = 0.25 + (1 - layer.depth / 30) * 0.4;
+          u.uBuild.value = THREE.MathUtils.smoothstep(b, lag, lag + 0.3);
+        }
+        if (layer.object) {
+          this.floatObject(layer, chamber, THREE.MathUtils.smoothstep(chamber.enter, 0, 1), dt, time);
+          u.uOpacity.value = w * THREE.MathUtils.smoothstep(chamber.enter, 0.1, 0.4);
+          continue;
+        }
         if (layer.text && chamber.index === 0) {
           mesh.position.y = this.heroTextY;
         } else if (layer.drift && !this.opts.reducedMotion) {

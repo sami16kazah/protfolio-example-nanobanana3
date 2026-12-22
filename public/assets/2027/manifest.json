@@ -1,6 +1,6 @@
 {
   "model": "gemini-nano-banana-3",
-  "generatedAt": "2026-12-09T14:57:25",
+  "generatedAt": "2026-12-22T08:29:47",
   "chambers": [
     {
       "id": "hero",
@@ -33,19 +33,6 @@
           }
         },
         {
-          "id": "mid",
-          "blend": "key",
-          "depth": 12,
-          "drift": 0.4,
-          "wave": 0,
-          "aspect": 1.7778,
-          "exposure": 0.62,
-          "files": {
-            "lg": "hero-mid-lg.webp",
-            "sm": "hero-mid-sm.webp"
-          }
-        },
-        {
           "id": "near",
           "blend": "add",
           "depth": 5,
@@ -57,7 +44,66 @@
             "sm": "hero-near-sm.webp"
           }
         }
-      ]
+      ],
+      "twin": {
+        "files": {
+          "lg": "hero-twin-lg.webp",
+          "sm": "hero-twin-sm.webp"
+        },
+        "build": "radial"
+      },
+      "relief": {
+        "file": "hero-relief.webp",
+        "strength": 0.9
+      },
+      "objects": [
+        {
+          "id": 1,
+          "file": "hero-obj-1.webp",
+          "aspect": 0.5918
+        },
+        {
+          "id": 2,
+          "file": "hero-obj-2.webp",
+          "aspect": 0.7857
+        },
+        {
+          "id": 3,
+          "file": "hero-obj-3.webp",
+          "aspect": 0.9302
+        },
+        {
+          "id": 4,
+          "file": "hero-obj-4.webp",
+          "aspect": 1.2286
+        },
+        {
+          "id": 5,
+          "file": "hero-obj-5.webp",
+          "aspect": 0.6444
+        },
+        {
+          "id": 6,
+          "file": "hero-obj-6.webp",
+          "aspect": 1.1282
+        },
+        {
+          "id": 7,
+          "file": "hero-obj-7.webp",
+          "aspect": 0.7826
+        },
+        {
+          "id": 8,
+          "file": "hero-obj-8.webp",
+          "aspect": 1.5641
+        },
+        {
+          "id": 9,
+          "file": "hero-obj-9.webp",
+          "aspect": 1.0732
+        }
+      ],
+      "twinkle": 1
     },
     {
       "id": "experience",
@@ -95,12 +141,79 @@
           "drift": 0,
           "wave": 1,
           "aspect": 1.7778,
+          "flow": 1,
           "files": {
             "lg": "experience-near-lg.webp",
             "sm": "experience-near-sm.webp"
           }
         }
-      ]
+      ],
+      "twin": {
+        "files": {
+          "lg": "experience-twin-lg.webp",
+          "sm": "experience-twin-sm.webp"
+        },
+        "build": "sweep"
+      },
+      "relief": {
+        "file": "experience-relief.webp",
+        "strength": 0.8
+      },
+      "twinkle": 1
+    },
+    {
+      "id": "architecture",
+      "fog": "#090d1a",
+      "accent": "#38bdf8",
+      "layers": [
+        {
+          "id": "back",
+          "blend": "opaque",
+          "depth": 30,
+          "drift": 0,
+          "wave": 0,
+          "aspect": 1.7778,
+          "exposure": 0.66,
+          "files": {
+            "lg": "architecture-back-lg.webp",
+            "sm": "architecture-back-sm.webp"
+          }
+        }
+      ],
+      "twin": {
+        "files": {
+          "lg": "architecture-twin-lg.webp",
+          "sm": "architecture-twin-sm.webp"
+        },
+        "build": "up"
+      },
+      "relief": {
+        "file": "architecture-relief.webp",
+        "strength": 0.9
+      },
+      "slabs": [
+        {
+          "id": "client",
+          "file": "architecture-slab-client.webp",
+          "aspect": 1.6589
+        },
+        {
+          "id": "core",
+          "file": "architecture-slab-core.webp",
+          "aspect": 1.6589
+        },
+        {
+          "id": "cloud",
+          "file": "architecture-slab-cloud.webp",
+          "aspect": 1.6589
+        },
+        {
+          "id": "backup",
+          "file": "architecture-slab-backup.webp",
+          "aspect": 1.6589
+        }
+      ],
+      "twinkle": 1
     },
     {
       "id": "projects",
@@ -138,12 +251,24 @@
           "drift": 0,
           "wave": 1,
           "aspect": 1.7778,
+          "flow": 1,
           "files": {
             "lg": "projects-near-lg.webp",
             "sm": "projects-near-sm.webp"
           }
         }
-      ]
+      ],
+      "twin": {
+        "files": {
+          "lg": "projects-twin-lg.webp",
+          "sm": "projects-twin-sm.webp"
+        },
+        "build": "depth"
+      },
+      "relief": {
+        "file": "projects-relief.webp",
+        "strength": 1.0
+      }
     },
     {
       "id": "skills",
@@ -163,18 +288,6 @@
           }
         },
         {
-          "id": "mid",
-          "blend": "key",
-          "depth": 13,
-          "drift": 0.35,
-          "wave": 0,
-          "aspect": 1.7778,
-          "files": {
-            "lg": "skills-mid-lg.webp",
-            "sm": "skills-mid-sm.webp"
-          }
-        },
-        {
           "id": "near",
           "blend": "add",
           "depth": 5,
@@ -185,6 +298,64 @@
             "lg": "skills-near-lg.webp",
             "sm": "skills-near-sm.webp"
           }
+        }
+      ],
+      "twin": {
+        "files": {
+          "lg": "skills-twin-lg.webp",
+          "sm": "skills-twin-sm.webp"
+        },
+        "build": "radial"
+      },
+      "relief": {
+        "file": "skills-relief.webp",
+        "strength": 1.1
+      },
+      "objects": [
+        {
+          "id": 1,
+          "file": "skills-obj-1.webp",
+          "aspect": 1.3784
+        },
+        {
+          "id": 2,
+          "file": "skills-obj-2.webp",
+          "aspect": 1.4054
+        },
+        {
+          "id": 3,
+          "file": "skills-obj-3.webp",
+          "aspect": 1.4706
+        },
+        {
+          "id": 4,
+          "file": "skills-obj-4.webp",
+          "aspect": 1.0714
+        },
+        {
+          "id": 5,
+          "file": "skills-obj-5.webp",
+          "aspect": 1.4242
+        },
+        {
+          "id": 6,
+          "file": "skills-obj-6.webp",
+          "aspect": 1.0
+        },
+        {
+          "id": 7,
+          "file": "skills-obj-7.webp",
+          "aspect": 1.4054
+        },
+        {
+          "id": 8,
+          "file": "skills-obj-8.webp",
+          "aspect": 1.25
+        },
+        {
+          "id": 9,
+          "file": "skills-obj-9.webp",
+          "aspect": 1.2571
         }
       ]
     },
@@ -229,7 +400,18 @@
             "sm": "books-near-sm.webp"
           }
         }
-      ]
+      ],
+      "twin": {
+        "files": {
+          "lg": "books-twin-lg.webp",
+          "sm": "books-twin-sm.webp"
+        },
+        "build": "sweep"
+      },
+      "relief": {
+        "file": "books-relief.webp",
+        "strength": 0.9
+      }
     },
     {
       "id": "credentials",
@@ -242,32 +424,44 @@
           "depth": 30,
           "drift": 0,
           "wave": 0,
-          "aspect": 1.0,
-          "overscan": 1.24,
+          "aspect": 1.7778,
+          "overscan": 1.22,
           "files": {
-            "lg": "photos/park-plate.webp",
-            "sm": "photos/park-plate.webp"
+            "lg": "credentials-back-lg.webp",
+            "sm": "credentials-back-sm.webp"
           }
         },
         {
           "id": "subject",
           "blend": "key",
-          "depth": 20,
+          "depth": 26,
           "drift": 0,
           "wave": 0,
-          "aspect": 1.0,
-          "overscan": 1.24,
+          "aspect": 1.7778,
+          "overscan": 1.22,
+          "exposure": 0.92,
           "files": {
-            "lg": "photos/park-subject.webp",
-            "sm": "photos/park-subject.webp"
+            "lg": "credentials-subject-lg.webp",
+            "sm": "credentials-subject-sm.webp"
           }
         }
-      ]
+      ],
+      "twin": {
+        "files": {
+          "lg": "credentials-twin-lg.webp",
+          "sm": "credentials-twin-sm.webp"
+        },
+        "build": "sweep"
+      },
+      "relief": {
+        "file": "credentials-relief.webp",
+        "strength": 0.6
+      }
     },
     {
       "id": "contact",
-      "fog": "#16101a",
-      "accent": "#ffb38a",
+      "fog": "#0a1020",
+      "accent": "#818cf8",
       "layers": [
         {
           "id": "back",
@@ -285,7 +479,7 @@
           "id": "mid",
           "blend": "key",
           "depth": 14,
-          "drift": 0.3,
+          "drift": 0.2,
           "wave": 0,
           "aspect": 1.7778,
           "files": {
@@ -298,14 +492,26 @@
           "blend": "add",
           "depth": 5,
           "drift": 0,
-          "wave": 1,
+          "wave": 0.6,
           "aspect": 1.7778,
+          "flow": 1,
           "files": {
             "lg": "contact-near-lg.webp",
             "sm": "contact-near-sm.webp"
           }
         }
-      ]
+      ],
+      "twin": {
+        "files": {
+          "lg": "contact-twin-lg.webp",
+          "sm": "contact-twin-sm.webp"
+        },
+        "build": "radial"
+      },
+      "relief": {
+        "file": "contact-relief.webp",
+        "strength": 0.8
+      }
     }
   ],
   "photos": [

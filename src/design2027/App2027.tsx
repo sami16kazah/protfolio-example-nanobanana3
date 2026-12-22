@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Lenis from 'lenis';
+import { ScanLine } from 'lucide-react';
 import { MobileNavSheet } from '../components/MobileNavSheet';
 import { PortfolioFooter } from '../components/PortfolioFooter';
 import { SamiBrandLogo } from '../components/SamiBrandLogo';
@@ -9,13 +10,14 @@ import { DEFAULT_PROFILE, PORTFOLIO_COPY, resolveAssetUrl, type Locale } from '.
 import type { DepthText } from './engine/canvasArt';
 import { DepthWorld, type ChamberManifest, type OrbitHover } from './engine/DepthWorld';
 import { Hero3D } from './Hero3D';
-import { CHAMBER_IDS, CHAMBER_PALETTE } from './i18n';
+import { CHAMBER_IDS, CHAMBER_PALETTE, LABELS } from './i18n';
 import type { PhotoLayers } from './LayeredPhoto';
 import { buildOrbitTiles } from './orbitTiles';
 import { StageDirector, clamp01, type CameraState } from './stage/director';
 import { DirectorContext } from './stage/Stage';
+import { ArchitectureStage, progressForLayer } from './stages/ArchitectureStage';
 import { BooksStage } from './stages/BooksStage';
-import { ContactStage } from './stages/ContactStage';
+import { ContactStage, FORM_PROGRESS } from './stages/ContactStage';
 import { CredentialsStage } from './stages/CredentialsStage';
 import { ExperienceStage } from './stages/ExperienceStage';
 import { GRID_PROGRESS, ProjectsStage, progressForProject } from './stages/ProjectsStage';
@@ -45,6 +47,7 @@ export const App2027: React.FC = () => {
   const [ready, setReady] = useState(false);
   const [webgl, setWebgl] = useState(true);
   const [hover, setHover] = useState<OrbitHover | null>(null);
+  const [blueprint, setBlueprint] = useState(false);
   const [nameInScene, setNameInScene] = useState(false);
   const [portrait, setPortrait] = useState(() => window.innerWidth / window.innerHeight < 0.9);
 
@@ -55,6 +58,7 @@ export const App2027: React.FC = () => {
 
   const rtl = locale === 'ar';
   const copy = PORTFOLIO_COPY[locale];
+  const labels = LABELS[locale];
   const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   const quality: 'lg' | 'sm' = useMemo(
     () => (window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 700 ? 'sm' : 'lg'),
@@ -116,13 +120,14 @@ export const App2027: React.FC = () => {
     () => [
       { id: 'hero', label: rtl ? 'سامي قزح' : 'SAMI KAZAH' },
       { id: 'experience', label: rtl ? copy.nav.experience : copy.nav.experience.toUpperCase() },
+      { id: 'architecture', label: rtl ? labels.archNav : labels.archNav.toUpperCase() },
       { id: 'projects', label: rtl ? copy.nav.projects : copy.nav.projects.toUpperCase() },
       { id: 'skills', label: rtl ? copy.nav.skills : copy.nav.skills.toUpperCase() },
       { id: 'books', label: rtl ? copy.nav.books : copy.nav.books.toUpperCase() },
       { id: 'credentials', label: rtl ? copy.nav.education : copy.nav.education.toUpperCase() },
       { id: 'contact-stage', label: rtl ? copy.nav.contact : copy.nav.contact.toUpperCase() },
     ],
-    [copy, rtl],
+    [copy, labels, rtl],
   );
 
   // ---------------------------------------------------------------- manifest
@@ -183,6 +188,7 @@ export const App2027: React.FC = () => {
         if (cancelled) return;
         const words: Record<string, string> = {
           experience: copy.nav.experience,
+          architecture: labels.archNav,
           projects: copy.nav.projects,
           skills: copy.nav.skills,
           books: copy.nav.books,
@@ -201,7 +207,30 @@ export const App2027: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [copy, rtl, portrait, chambers, measureName]);
+  }, [copy, labels, rtl, portrait, chambers, measureName]);
+
+  // The hero builds itself out of its blueprint once the preloader lifts.
+  useEffect(() => {
+    if (ready) worldRef.current?.start();
+  }, [ready, chambers]);
+
+  useEffect(() => {
+    worldRef.current?.setBlueprint(blueprint);
+  }, [blueprint, chambers]);
+
+  useEffect(() => {
+    worldRef.current?.setMirrored(rtl);
+  }, [rtl, chambers]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'x' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
+      setBlueprint((v) => !v);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // ---------------------------------------------------------------- scroll
   const onScroll = useCallback(() => {
@@ -250,7 +279,7 @@ export const App2027: React.FC = () => {
       setMobileMenuOpen(false);
       if (id === 'hero') return scrollToY(0);
       const stageId = STAGE_FOR[id] ?? id;
-      const top = director.scrollTargetFor(stageId);
+      const top = director.scrollTargetFor(stageId, stageId === 'contact-stage' ? FORM_PROGRESS : undefined);
       if (top !== null) return scrollToY(top);
       const el = document.getElementById(id);
       if (el) scrollToY(el.getBoundingClientRect().top + window.scrollY);
@@ -284,6 +313,14 @@ export const App2027: React.FC = () => {
     [selectSpotlight, showAllProjects],
   );
 
+  const selectLayer = useCallback(
+    (k: number) => {
+      const top = director.scrollTargetFor('architecture', progressForLayer(k));
+      if (top !== null) scrollToY(top);
+    },
+    [director, scrollToY],
+  );
+
   const selectCategory = useCallback(
     (k: number, n: number) => {
       const top = director.scrollTargetFor('skills', progressForCategory(k, n));
@@ -298,7 +335,9 @@ export const App2027: React.FC = () => {
       if (e.pointerType !== 'mouse') return;
       const x = (e.clientX / window.innerWidth) * 2 - 1;
       const y = -((e.clientY / window.innerHeight) * 2 - 1);
-      worldRef.current?.setPointer(x, y);
+      // The x-ray lens only opens over scenery, never over text or controls.
+      const open = !(e.target as HTMLElement).closest('.sk27-layer, header, footer, nav, button, a, h1');
+      worldRef.current?.setPointer(x, y, open);
       if (!reducedMotion) director.setPointer(x, y);
     };
     const onLeave = () => {
@@ -329,7 +368,7 @@ export const App2027: React.FC = () => {
 
   return (
     <DirectorContext.Provider value={director}>
-      <div className={`sk-app-shell sk27 ${gl ? 'sk27-gl' : ''} ${webgl ? '' : 'sk27-nogl'} ${reducedMotion ? 'sk27-static' : ''}`} dir={rtl ? 'rtl' : 'ltr'}>
+      <div className={`sk-app-shell sk27 ${gl ? 'sk27-gl' : ''} ${webgl ? '' : 'sk27-nogl'} ${reducedMotion ? 'sk27-static' : ''} ${ready ? 'is-booted' : ''} ${blueprint ? 'is-blueprint' : ''}`} dir={rtl ? 'rtl' : 'ltr'}>
         <canvas ref={canvasRef} className="sk27-canvas" aria-hidden="true" />
         <div className="sk27-vignette" aria-hidden="true" />
 
@@ -347,7 +386,7 @@ export const App2027: React.FC = () => {
         <TopBar
           theme={theme}
           locale={locale}
-          activeSection={activeSection}
+          activeSection={activeSection === 'architecture' ? 'experience' : activeSection}
           scrolled={scrolled}
           pastHero={pastHero}
           mobileMenuOpen={mobileMenuOpen}
@@ -372,6 +411,19 @@ export const App2027: React.FC = () => {
           onSelectProject={selectProject}
         />
 
+        {webgl && (
+          <button
+            type="button"
+            className={`sk27-xray ${blueprint ? 'is-on' : ''} ${activeSection === 'hero' ? 'is-raised' : ''} ${activeSection === 'contact' ? 'is-over-form' : ''}`}
+            aria-pressed={blueprint}
+            title={`${labels.blueprintHint} (X)`}
+            onClick={() => setBlueprint((v) => !v)}
+          >
+            <ScanLine size={14} />
+            <span>{labels.blueprint}</span>
+          </button>
+        )}
+
         <ScrollRuler sections={rulerSections} onNavigate={handleNavigate} rtl={rtl} />
 
         <div className="sk-main-frame sk27-frame">
@@ -387,6 +439,7 @@ export const App2027: React.FC = () => {
               fallbackAvatar={resolveAssetUrl(DEFAULT_PROFILE.avatarUrl)}
             />
             <ExperienceStage locale={locale} />
+            <ArchitectureStage locale={locale} slabs={chambers?.find((c) => c.id === 'architecture')?.slabs} assetBase={ASSET_BASE} onSelect={selectLayer} />
             <ProjectsStage locale={locale} onSelect={selectSpotlight} onShowAll={showAllProjects} />
             <SkillsStage locale={locale} onSelect={selectCategory} />
             <BooksStage locale={locale} />

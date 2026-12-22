@@ -31,22 +31,21 @@
           "exposure": 0.85
         },
         {
-          "id": "mid",
-          "blend": "key",
-          "key": "magenta",
-          "depth": 12,
-          "drift": 0.4,
-          "prompt": "Floating translucent frosted-glass cubes and rounded glass nodes of different sizes, connected by thin glowing cyan light lines, like a 3D system-architecture diagram of microservices hovering in space, lit with cool cyan and white rim light. Arrange them around the edges of the frame (upper left, right side and bottom); keep the centre empty.",
-          "exposure": 0.62
-        },
-        {
           "id": "near",
           "blend": "add",
           "depth": 5,
           "wave": 1,
           "prompt": "Fine glowing data particles, tiny cyan and white points of light and a few thin streaks of light drifting across the corners and the bottom edge of the frame, with soft bokeh."
         }
-      ]
+      ],
+      "twin": true,
+      "relief": 0.9,
+      "build": "radial",
+      "twinkle": 1,
+      "atlas": {
+        "key": "magenta",
+        "prompt": "The nine objects, row by row: 1) a tall slim server rack tower; 2) a stack of three database cylinders with glowing rings; 3) a frosted-glass cube holding smaller glowing cubes, like a container; 4) a small cloud sculpted from frosted glass with light inside; 5) a closed padlock of glass and dark metal; 6) a load balancer: one glass sphere joined by light rods to three smaller spheres; 7) an upright thin glass window panel with abstract glowing code-like bars; 8) two precision connector plugs about to join; 9) a compact edge-node box with a small antenna."
+      }
     },
     {
       "id": "experience",
@@ -72,7 +71,48 @@
           "blend": "add",
           "depth": 5,
           "wave": 1,
-          "prompt": "Flowing streams of tiny glowing data particles and thin curved light trails sweeping diagonally from the lower left to the upper right corner, soft cyan and warm amber, with gentle bokeh."
+          "prompt": "Flowing streams of tiny glowing data particles and thin curved light trails sweeping diagonally from the lower left to the upper right corner, soft cyan and warm amber, with gentle bokeh.",
+          "flow": 1
+        }
+      ],
+      "twin": true,
+      "relief": 0.8,
+      "build": "sweep",
+      "twinkle": 1
+    },
+    {
+      "id": "architecture",
+      "fog": "#090d1a",
+      "accent": "#38bdf8",
+      "twin": true,
+      "relief": 0.9,
+      "build": "up",
+      "twinkle": 1,
+      "layers": [
+        {
+          "id": "back",
+          "blend": "opaque",
+          "depth": 30,
+          "exposure": 0.66,
+          "prompt": "The inside of a vast cylindrical data-centre silo seen straight on: a curved wall of dark matte server racks with fine horizontal rings of cyan and indigo light stacked from floor to ceiling, thin haze and one soft shaft of cool light falling down the middle. Perfectly symmetric. The centre is open, dark and calm as negative space."
+        }
+      ],
+      "slabs": [
+        {
+          "id": "client",
+          "prompt": "On top of the slab, which is translucent frosted glass, stand three thin upright glass browser-window panels with abstract glowing interface shapes: cards, a bar chart, a list."
+        },
+        {
+          "id": "core",
+          "prompt": "On top of the slab, which is dark anodised metal, sits a compact grid of glowing processing blocks linked by light traces, with a chain of sealed cubes along one edge like an immutable ledger."
+        },
+        {
+          "id": "cloud",
+          "prompt": "On top of the slab, which is dark anodised metal, stand three database cylinder stacks with glowing rings and two short rows of small server racks, separated into compartments by low glass walls."
+        },
+        {
+          "id": "backup",
+          "prompt": "On top of the slab, which is dark anodised metal, sits a vault of neatly stacked glowing storage cubes, with small tubes of light leaving over two edges."
         }
       ]
     },
@@ -100,9 +140,13 @@
           "blend": "add",
           "depth": 5,
           "wave": 1,
-          "prompt": "Thin glowing connection lines and small light nodes drifting near the corners of the frame, cyan and indigo, with soft bokeh."
+          "prompt": "Thin glowing connection lines and small light nodes drifting near the corners of the frame, cyan and indigo, with soft bokeh.",
+          "flow": 1
         }
-      ]
+      ],
+      "twin": true,
+      "relief": 1.0,
+      "build": "depth"
     },
     {
       "id": "skills",
@@ -116,21 +160,20 @@
           "prompt": "A macro photograph of a vast motherboard landscape at night, like an aerial view of a futuristic city: microchips as buildings and glowing circuit traces in cyan, indigo and a little emerald running toward a vanishing point in the centre, shallow depth of field, light haze."
         },
         {
-          "id": "mid",
-          "blend": "key",
-          "key": "magenta",
-          "depth": 13,
-          "drift": 0.35,
-          "prompt": "Floating microprocessors and chips of different sizes with fine metal pins and glowing cyan circuit engravings, tilted at different angles. Two clusters, one in the left third and one in the right third of the frame; the centre stays empty."
-        },
-        {
           "id": "near",
           "blend": "add",
           "depth": 5,
           "wave": 1,
           "prompt": "Fine glowing particles and tiny sharp light shards suspended in the air, teal, violet and pale gold, denser at the edges of the frame, a few with soft bokeh."
         }
-      ]
+      ],
+      "twin": true,
+      "relief": 1.1,
+      "build": "radial",
+      "atlas": {
+        "key": "magenta",
+        "prompt": "The nine objects, row by row, all electronics hardware: 1) a large square processor with a metal lid and fine gold pins; 2) a memory module stick; 3) a compact solid-state drive board; 4) a finned aluminium heat sink; 5) a small system-on-chip; 6) a group of three tall capacitors; 7) a graphics chip on a small green-free dark board; 8) a multi-pin board connector; 9) a round coil inductor on a tiny board."
+      }
     },
     {
       "id": "books",
@@ -159,42 +202,61 @@
           "drift": 0.25,
           "prompt": "Three ornate pierced brass lanterns with intricate geometric cut-out patterns, glowing warmly from within, hanging on thin chains from the top edge of the frame at different heights near the left and right edges, plus a few small white jasmine blossoms drifting in the air."
         }
-      ]
+      ],
+      "twin": true,
+      "relief": 0.9,
+      "build": "sweep"
     },
     {
       "id": "credentials",
       "fog": "#0c1424",
       "accent": "#38bdf8",
-      "fromPhoto": "park",
-      "layers": []
+      "fromPhoto": "pier",
+      "layers": [],
+      "twin": true,
+      "relief": 0.6,
+      "build": "sweep",
+      "outpaint": {
+        "window": [
+          0.16,
+          0.9
+        ],
+        "personAt": 0.79,
+        "prompt": "The right part of this image is a real photograph of a park pond on a clear winter afternoon; the flat grey area on the left is empty. Fill only the grey area by extending the photograph seamlessly to the left as one continuous wide-angle picture: the same paved embankment in the foreground, the same still water with reflections, more bare trees and low brick buildings on the far bank, the same deep blue sky and warm low sunlight. Keep the existing photographic part completely unchanged. Photorealistic, same sharpness and grain. No people, no text.",
+        "frameAt": 0.7
+      }
     },
     {
       "id": "contact",
-      "fog": "#16101a",
-      "accent": "#ffb38a",
+      "fog": "#0a1020",
+      "accent": "#818cf8",
       "layers": [
         {
           "id": "back",
           "blend": "opaque",
           "depth": 30,
-          "prompt": "Sunrise over an endless ocean of clouds, a thin brilliant horizon line, the sky blending from deep indigo at the top to warm peach and gold near the horizon, a sense of open possibility and calm. Wide, minimal, luminous."
+          "prompt": "A satellite ground station at first light on a dark mountain ridge high above a sea of clouds: in the distance a row of white parabolic antennas, thin vertical beams of cyan light rising from them into a deep indigo sky with faint stars and one satellite trail, a narrow pale band of dawn on the horizon. Calm, enormous scale. Keep the upper left and the centre quiet."
         },
         {
           "id": "mid",
           "blend": "key",
           "key": "magenta",
           "depth": 14,
-          "drift": 0.3,
-          "prompt": "A single minimal monumental freestanding archway of pale weathered stone standing on a small floating island of rock with a few roots hanging beneath it, rim-lit warmly by golden sunrise light coming from behind it. The opening of the arch is completely empty: only the flat background colour is visible through it, with no light beams, rays or glow. Placed in the right third of the frame. Everything else is empty."
+          "drift": 0.2,
+          "prompt": "One large white parabolic radio dish antenna on a steel lattice mount, seen slightly from below and pointing to the upper left, standing in the right third of the frame with its base cropped by the bottom edge, lit by cool cyan rim light and a hint of dawn. Everything else is empty."
         },
         {
           "id": "near",
           "blend": "add",
           "depth": 5,
-          "wave": 1,
-          "prompt": "Soft, luminous cloud wisps in warm peach and pale gold drifting along the bottom edge and the lower corners of the frame."
+          "wave": 0.6,
+          "flow": 1,
+          "prompt": "Thin concentric arcs of cyan and indigo light, like radio wavefronts, expanding from the lower right corner toward the upper left and fading out, with tiny travelling points of light along them."
         }
-      ]
+      ],
+      "twin": true,
+      "relief": 0.8,
+      "build": "radial"
     }
   ],
   "photoPrompts": {
@@ -226,5 +288,10 @@
       "aspectRatio": "3:4",
       "title": "Project Milestone"
     }
-  ]
+  ],
+  "twinPrompt": "Redraw this exact image as a precise technical blueprint of the same scene. Identical framing, camera, perspective, scale and position of every object, so both images overlay perfectly edge on edge. Thin, crisp luminous line work in cyan (#38bdf8) and indigo (#6366f1) with a few emerald (#10b981) accents on a flat near-black ink background (#0a0d18). Outlines, structural wireframe, hidden edges as finer dashed lines, faint construction grid. No fills, no shading, no photographic texture, no glow haze. Absolutely no text, no letters, no numbers, no dimensions, no title block, no border, no people.",
+  "reliefPrompt": "Produce the depth map of this exact image. Pure greyscale: the nearest surfaces are white, the farthest (sky, horizon) are black, with smooth continuous gradients for distance. Identical framing and position of every object so it overlays the original perfectly. Clean object silhouettes, no surface texture, no lighting, no shadows, no noise, no text, no colour.",
+  "atlasPreamble": "A sprite sheet for a layered 3D website. Exactly nine separate objects arranged in a strict 3 by 3 grid, one object centred in each equal cell, similar size, with wide empty background between them. Objects never touch, overlap or cross into another cell. Match the palette, lighting and material quality of the attached reference scene. Premium photoreal CGI product renders, three-quarter view, cool cyan and white rim light, dark metal and frosted glass. Do not use pink, purple or violet on the objects.",
+  "slabPreamble": "One single thin square platform slab for an exploded isometric architecture diagram, rendered as a premium photoreal CGI product render. Exact isometric projection from above (no perspective), one corner of the square pointing straight at the viewer, the slab centred and spanning 88 percent of the frame width. Dark anodised metal and frosted glass, cool cyan and white light with small emerald accents, no pink, purple or violet.",
+  "slabMatch": "The attached reference shows another slab of the same set: use exactly the same camera angle, slab size, slab thickness, slab outline, position in the frame and material quality."
 }

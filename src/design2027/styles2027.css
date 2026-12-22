@@ -46,6 +46,8 @@ html.sk27-pointer body {
 }
 
 .sk27 .sk-main-frame {
+  /* Every scene already leaves room for the top bar. */
+  padding-top: 0;
   position: relative;
   z-index: 2;
 }

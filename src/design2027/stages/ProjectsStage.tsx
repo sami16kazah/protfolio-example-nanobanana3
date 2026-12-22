@@ -126,7 +126,7 @@ export const ProjectsStage: React.FC<{ locale: Locale; onSelect: (k: number) => 
   return (
     <Stage
       id="projects"
-      index={2}
+      index={3}
       length={6.4}
       className="sk27-pj"
       truck={(hold, c) => (c.rtl ? -1 : 1) * (N < 2 ? 0 : trackAt(0.16 + hold * 0.68) / (N - 1))}

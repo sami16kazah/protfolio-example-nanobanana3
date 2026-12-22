@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, CheckCircle2, Cloud, Database, Globe, MonitorSmartphone, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2 } from 'lucide-react';
 import { SectionHeader } from '../../components/SectionHeader';
 import { DEFAULT_JOBS, PORTFOLIO_COPY, getLocalizedList, getLocalizedText, resolveAssetUrl, type Locale } from '../../data/portfolioData';
 import { flow, mix, seg, smooth, type Pose, type StageCtx } from '../stage/director';
@@ -7,7 +7,6 @@ import { Layer, Stage } from '../stage/Stage';
 
 const IN = [0, 0.16] as const;
 const OUT = [0.84, 0.98] as const;
-const PIPE_ICONS = [MonitorSmartphone, ShieldCheck, Cloud, Database];
 
 /** Live browser numbers, like the original "Browser Runtime" panel. */
 function useRuntime() {
@@ -46,12 +45,10 @@ function useRuntime() {
 
 const ms = (v?: number) => (v === undefined ? '—' : `${Math.max(0, Math.round(v))} ms`);
 
-/** Enter from the camera's side, rest, step back while the pipeline plays, then leave with the camera. */
-function scene(p: number, c: StageCtx, delay: number, enterFrom: Pose, recede: Pose, exitTo: Pose): Pose {
+/** Enter from the camera's side, rest, then leave with the camera. */
+function scene(p: number, c: StageCtx, delay: number, enterFrom: Pose = {}): Pose {
   const a = IN[0] + delay;
-  const base = flow(p, a, a + 0.14, OUT[0] + delay * 0.4, OUT[1], { x: c.dirIn * 40, z: -520, ry: c.dirIn * -16, o: 0, ...enterFrom }, {}, { x: c.dirOut * 44, z: 160, ry: c.dirOut * 14, o: 0, ...exitTo });
-  const r = smooth(seg(p, 0.55, 0.62)) * (1 - smooth(seg(p, 0.8, 0.86)));
-  return r > 0 && p < OUT[0] ? mix(base, { ...base, ...recede }, r) : base;
+  return flow(p, a, a + 0.14, OUT[0] + delay * 0.4, OUT[1], { x: c.dirIn * 40, z: -520, ry: c.dirIn * -16, o: 0, ...enterFrom }, {}, { x: c.dirOut * 44, z: 160, ry: c.dirOut * 14, o: 0 });
 }
 
 export const ExperienceStage: React.FC<{ locale: Locale }> = ({ locale }) => {
@@ -59,11 +56,10 @@ export const ExperienceStage: React.FC<{ locale: Locale }> = ({ locale }) => {
   const job = DEFAULT_JOBS[0];
   const highlights = getLocalizedList(job, 'highlights', locale);
   const runtime = useRuntime();
-  const steps = copy.jobs.pipelineSteps;
 
   return (
-    <Stage id="experience" index={1} length={4.4} className="sk27-xp">
-      <Layer depth={0.6} className="xp-head" pose={(p, c) => scene(p, c, 0, {}, { z: -260, o: 0.18, blur: 2 }, {})}>
+    <Stage id="experience" index={1} length={3.9} className="sk27-xp">
+      <Layer depth={0.6} className="xp-head" pose={(p, c) => scene(p, c, 0)}>
         <SectionHeader code={copy.sections.experience.code} label={copy.sections.experience.label} meta={copy.sections.experience.meta} />
         <h2 className="sk-display-h2">
           {copy.jobs.heading} <span className="sk-brand-highlight">{copy.jobs.headingAccent}</span>
@@ -75,7 +71,7 @@ export const ExperienceStage: React.FC<{ locale: Locale }> = ({ locale }) => {
         depth={0.9}
         className="xp-role"
         pose={(p, c) => {
-          const pose = scene(p, c, 0.05, { y: 26, rx: 14 }, { z: -320, x: -2, o: 0.14, blur: 2.5 }, {});
+          const pose = scene(p, c, 0.05, { y: 26, rx: 14 });
           // On a phone the dealt cards take the same column, so the role card steps back first.
           if (!c.mobile || p >= 0.84) return pose;
           return mix(pose, { ...pose, z: -320, o: 0.1, blur: 2.5 }, smooth(seg(p, 0.17, 0.22)));
@@ -117,7 +113,7 @@ export const ExperienceStage: React.FC<{ locale: Locale }> = ({ locale }) => {
           depth={1.15}
           className={`xp-hl xp-hl-${i}`}
           pose={(p, c) => {
-            // Dealt one by one from the far side, landing in a slightly fanned column.
+            // Dealt one by one from the far side into an aligned column.
             const t0 = 0.2 + i * 0.075;
             const land = smooth(seg(p, t0, t0 + 0.11));
             const rest: Pose = {};
@@ -125,9 +121,9 @@ export const ExperienceStage: React.FC<{ locale: Locale }> = ({ locale }) => {
             const side = c.rtl ? -1 : 1;
             const from: Pose = { x: side * 62, y: -8, z: -260, ry: -side * 42, o: 0 };
             let pose = mix(from, rest, land);
-            const r = smooth(seg(p, 0.55, 0.62)) * (1 - smooth(seg(p, 0.8, 0.86)));
-            if (r > 0) pose = mix(pose, { ...pose, z: -340, x: 3, o: 0.12, blur: 2.5 }, r);
-            if (p > OUT[0]) pose = mix(pose, { x: c.dirOut * 52, y: -18, z: 200, rz: c.dirOut * 12, o: 0 }, smooth(seg(p, OUT[0] + i * 0.02, OUT[1])));
+            // …and filed away upwards, first card first, to make room for the live numbers.
+            const file = smooth(seg(p, 0.57 + i * 0.022, 0.64 + i * 0.022));
+            if (file > 0) pose = mix(pose, { y: -26, z: -260, rx: 38, o: 0 }, file);
             return pose;
           }}
         >
@@ -139,45 +135,8 @@ export const ExperienceStage: React.FC<{ locale: Locale }> = ({ locale }) => {
         </Layer>
       ))}
 
-      {/* System flow: the shelforia pipeline builds node by node while the rest steps back. */}
-      <Layer
-        depth={0.8}
-        className="xp-pipe-head"
-        pose={(p) => flow(p, 0.56, 0.64, 0.8, 0.86, { z: -400, y: 8, o: 0 }, {}, { z: 200, y: -10, o: 0 })}
-      >
-        <span className="sk-micro-label">{copy.jobs.tabPipeline} · shelforia.de</span>
-        <h3 className="xp-pipe-title">
-          Client <span className="sk-brand-highlight">→ AWS Frankfurt</span>
-        </h3>
-      </Layer>
-      <Layer depth={0.9} className="xp-pipe-line" pose={(p) => ({ sx: smooth(seg(p, 0.6, 0.76)), o: p > 0.86 ? 0 : 1 - smooth(seg(p, 0.8, 0.86)) })}>
-        <span />
-      </Layer>
-      {steps.map((s, k) => {
-        const Icon = PIPE_ICONS[k] ?? Globe;
-        return (
-          <Layer
-            key={s.code}
-            depth={1 + k * 0.12}
-            className={`xp-node xp-node-${k}`}
-            pose={(p) => {
-              const t0 = 0.6 + k * 0.04;
-              const pop = flow(p, t0, t0 + 0.08, 0.8 + k * 0.01, 0.87, { z: -500, y: 10, rx: 30, o: 0 }, {}, { z: 260, y: -16, o: 0 });
-              return pop;
-            }}
-          >
-            <div className="xp-node-card">
-              <span className="xp-node-icon">
-                <Icon size={18} />
-              </span>
-              <span className="sk-micro-label">{s.code}</span>
-              <strong>{s.title}</strong>
-              <span>{s.detail}</span>
-            </div>
-          </Layer>
-        );
-      })}
-      <Layer depth={1.2} className="xp-live" pose={(p) => flow(p, 0.66, 0.74, 0.8, 0.87, { x: 20, z: -300, o: 0 }, {}, { x: 30, z: 120, o: 0 })}>
+      {/* Second act: the dealt cards file away and the live numbers take their column. */}
+      <Layer depth={1.2} className="xp-live" pose={(p, c) => flow(p, 0.7, 0.79, OUT[0], OUT[1], { y: 22, z: -300, rx: 24, o: 0 }, {}, { x: c.dirOut * 44, z: 120, o: 0 })}>
         <div className="xp-live-card">
           <span className="sk-micro-label">
             <span className="xp-live-dot" /> {copy.jobs.tabTelemetry}
@@ -203,15 +162,15 @@ export const ExperienceStage: React.FC<{ locale: Locale }> = ({ locale }) => {
         </div>
       </Layer>
 
-      {/* Key metrics land beside the pipeline. */}
+      {/* Key facts above the live panel. */}
       {(job.performanceMetrics ?? []).map((m, k) => (
         <Layer
           key={m.label}
           depth={1.7}
           className={`xp-metric xp-metric-${k}`}
           pose={(p, c) =>
-            // They drop in from near the camera (the pipeline nodes rise from far away).
-            flow(p, 0.62 + k * 0.03, 0.72 + k * 0.03, 0.8, 0.87, { z: 320, y: -12, rx: -24, o: 0 }, {}, { x: c.dirOut * 30, z: 260, o: 0 })
+            // They drop in from near the camera, one after another.
+            flow(p, 0.66 + k * 0.025, 0.75 + k * 0.025, OUT[0], OUT[1], { z: 320, y: -12, rx: -24, o: 0 }, {}, { x: c.dirOut * 44, z: 200, o: 0 })
           }
         >
           <div className="xp-metric-chip">

@@ -76,7 +76,7 @@ export const SkillsStage: React.FC<{ locale: Locale; onSelect: (k: number, n: nu
   );
 
   return (
-    <Stage id="skills" index={3} length={4.4} className="sk27-sk">
+    <Stage id="skills" index={4} length={4.4} className="sk27-sk">
 
 
       {groups.map((g, i) => (

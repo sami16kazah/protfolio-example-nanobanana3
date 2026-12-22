@@ -33,7 +33,7 @@ export const CredentialsStage: React.FC<{ locale: Locale; photos: PhotoLayers[];
   const tilt = (deg: number, c: StageCtx) => (c.mobile ? 0 : deg * (c.rtl ? -1 : 1));
 
   return (
-    <Stage id="credentials" index={5} length={4.4} className="sk27-cr">
+    <Stage id="credentials" index={6} length={4.4} className="sk27-cr">
       <Layer depth={0.6} className="cr-head" pose={(p, c) => exitWith(p, c, recede(p, flow(p, 0, 0.15, 1, 1, { x: c.dirIn * 40, z: -500, o: 0 }, {}, {})))}>
         <SectionHeader code={copy.sections.credentials.code} label={copy.sections.credentials.label} meta={copy.sections.credentials.meta} />
         <h2 className="sk-display-h2">
@@ -100,12 +100,9 @@ export const CredentialsStage: React.FC<{ locale: Locale; photos: PhotoLayers[];
       {DEFAULT_PHOTOS.map((ph, j) => {
         const src = ALIAS[ph.url] ?? ph.url;
         const layers = photos.find((x) => x.src === src);
-        const arc: Pose[] = [
-          { x: -33, y: 4, z: -120, ry: 22, rz: -2 },
-          { x: -11, y: -2, z: 0, ry: 7, rz: 1 },
-          { x: 11, y: -2, z: 0, ry: -7, rz: -1 },
-          { x: 33, y: 4, z: -120, ry: -22, rz: 2 },
-        ];
+        // Four frames in a shallow arc across the left two thirds; you stand to their right.
+        const side = (c: StageCtx) => (c.rtl ? -1 : 1);
+        const arc = (c: StageCtx): Pose => ({ x: j * 15.4 * side(c), y: [2, -2, -2, 2][j], z: [-60, 0, 0, -60][j], ry: [12, 5, -5, -12][j] * side(c) });
         return (
           <Layer
             key={ph.url}
@@ -113,7 +110,7 @@ export const CredentialsStage: React.FC<{ locale: Locale; photos: PhotoLayers[];
             className="cr-photo"
             pose={(p, c) => {
               const t = 0.62 + j * 0.035;
-              const rest = c.mobile ? { x: j % 2 ? 22 : -22, y: j < 2 ? -12 : 20, z: -40 * (j % 2), ry: j % 2 ? -8 : 8 } : arc[j];
+              const rest = c.mobile ? { x: j % 2 ? 22 : -22, y: j < 2 ? -12 : 20, z: -40 * (j % 2), ry: j % 2 ? -8 : 8 } : arc(c);
               return flow(p, t, t + 0.12, 0.84, 0.97, { ...rest, y: (rest.y ?? 0) + 40, z: -700, rx: 30, o: 0 }, rest, { ...rest, x: (rest.x ?? 0) + c.dirOut * 50, z: 150, o: 0 });
             }}
           >
